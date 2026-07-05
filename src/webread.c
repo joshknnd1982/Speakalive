@@ -184,6 +184,12 @@ static char *HtmlToText(const char *html)
 
 /* ---- networking ------------------------------------------------------ */
 
+static DWORD g_lastBytes = 0;   /* raw bytes the last fetch downloaded          */
+static DWORD g_lastErr   = 0;   /* WinINet error if the last fetch failed, else 0 */
+
+DWORD Web_LastBytes(void) { return g_lastBytes; }
+DWORD Web_LastError(void) { return g_lastErr; }
+
 static BOOL FetchRaw(const char *url, char **outBuf, DWORD *outLen)
 {
     HINTERNET hNet, hUrl;
@@ -191,15 +197,37 @@ static BOOL FetchRaw(const char *url, char **outBuf, DWORD *outLen)
     DWORD  cap = 65536, len = 0;
 
     *outBuf = NULL; *outLen = 0;
+    g_lastBytes = 0; g_lastErr = 0;
+    /* On the Windows 9x build, use the configured proxy but skip auto-proxy
+     * (WPAD) detection: on Windows 98 a fresh session's WPAD lookup can hang for
+     * a very long time when no wpad host answers.  Newer Windows handles WPAD
+     * without hanging, so the normal build keeps full PRECONFIG behaviour (some
+     * networks rely on auto-detect to find their proxy). */
+#ifdef SA_WIN9X
+    hNet = InternetOpenA("Speakalive", INTERNET_OPEN_TYPE_PRECONFIG_WITH_NO_AUTOPROXY,
+                         NULL, NULL, 0);
+#else
     hNet = InternetOpenA("Speakalive", INTERNET_OPEN_TYPE_PRECONFIG, NULL, NULL, 0);
-    if (!hNet) return FALSE;
+#endif
+    if (!hNet) { g_lastErr = GetLastError(); return FALSE; }
+
+    /* Bound every stage so a stuck connect/receive fails with an error instead
+     * of hanging the fetch thread forever (seen on Windows 98) - the UI then
+     * reports the WinINet error code rather than doing nothing. */
+    {
+        DWORD t = 15000;   /* 15 seconds */
+        InternetSetOptionA(hNet, INTERNET_OPTION_CONNECT_TIMEOUT, &t, sizeof(t));
+        InternetSetOptionA(hNet, INTERNET_OPTION_SEND_TIMEOUT,    &t, sizeof(t));
+        InternetSetOptionA(hNet, INTERNET_OPTION_RECEIVE_TIMEOUT, &t, sizeof(t));
+    }
+
     hUrl = InternetOpenUrlA(hNet, url, NULL, 0,
                             INTERNET_FLAG_RELOAD | INTERNET_FLAG_NO_UI |
                             INTERNET_FLAG_NO_CACHE_WRITE, 0);
-    if (!hUrl) { InternetCloseHandle(hNet); return FALSE; }
+    if (!hUrl) { g_lastErr = GetLastError(); InternetCloseHandle(hNet); return FALSE; }
 
     buf = (char *)Mem_Alloc(cap);
-    if (!buf) { InternetCloseHandle(hUrl); InternetCloseHandle(hNet); return FALSE; }
+    if (!buf) { g_lastErr = ERROR_NOT_ENOUGH_MEMORY; InternetCloseHandle(hUrl); InternetCloseHandle(hNet); return FALSE; }
 
     for (;;) {
         DWORD got = 0;
@@ -212,7 +240,10 @@ static BOOL FetchRaw(const char *url, char **outBuf, DWORD *outLen)
             if (!nb) break;
             buf = nb; cap = nc;
         }
-        if (!InternetReadFile(hUrl, buf + len, cap - len - 1, &got)) break;
+        if (!InternetReadFile(hUrl, buf + len, cap - len - 1, &got)) {
+            if (len == 0) g_lastErr = GetLastError();   /* nothing read at all */
+            break;
+        }
         if (got == 0) break;               /* end of stream */
         len += got;
     }
@@ -220,6 +251,7 @@ static BOOL FetchRaw(const char *url, char **outBuf, DWORD *outLen)
     InternetCloseHandle(hNet);
 
     buf[len] = 0;
+    g_lastBytes = len;
     *outBuf = buf; *outLen = len;
     return len > 0;
 }

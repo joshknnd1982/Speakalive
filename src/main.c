@@ -42,6 +42,8 @@
 #define AUTOSAVE_MS      10000
 #define TIMER_TRAY       2          /* fallback removal of the tray icon  */
 #define TRAY_MS          30000
+#define TIMER_WEB        3          /* watchdog: give up on a stuck web fetch */
+#define WEB_MS           25000
 
 /* Slider ranges (normalised inside the engines). */
 #define RATE_MIN   0
@@ -86,6 +88,7 @@ static BOOL g_speaking = FALSE;
 static BOOL g_paused   = FALSE;
 static BOOL g_saving   = FALSE;    /* guards re-entry during a file render */
 static BOOL g_webBusy  = FALSE;    /* a web page fetch is in flight        */
+static long g_webGen   = 0;        /* bumped to disown a timed-out fetch    */
 static HWND g_lastFocus = NULL;    /* control to restore focus to on return*/
 static HWND g_progressDlg = NULL;  /* modeless "Saving Audio" dialog, or NULL  */
 static NOTIFYICONDATAA g_nid;      /* notification-area icon for save toasts   */
@@ -533,7 +536,7 @@ static void DoSave(void)
 
     file[0] = 0;
     ZeroMemory(&ofn, sizeof(ofn));
-    ofn.lStructSize = sizeof(ofn);
+    ofn.lStructSize = OPENFILENAME_SIZE_VERSION_400;   /* the pre-IE5 size: works on Win98 too */
     ofn.hwndOwner   = g_main;
     ofn.lpstrFilter = "Wave audio (*.wav)\0*.wav\0MP3 audio (*.mp3)\0*.mp3\0";
     ofn.nFilterIndex= 1;
@@ -606,7 +609,7 @@ static void DoSaveText(void)
 
     file[0] = 0;
     ZeroMemory(&ofn, sizeof(ofn));
-    ofn.lStructSize = sizeof(ofn);
+    ofn.lStructSize = OPENFILENAME_SIZE_VERSION_400;   /* the pre-IE5 size: works on Win98 too */
     ofn.hwndOwner   = g_main;
     ofn.lpstrFilter = "Text files (*.txt)\0*.txt\0All files (*.*)\0*.*\0";
     ofn.nFilterIndex= 1;
@@ -805,7 +808,7 @@ static void DoBackupVoiceNames(void)
 
     lstrcpynA(file, "Speakalive voice names.savn", sizeof(file));
     ZeroMemory(&ofn, sizeof(ofn));
-    ofn.lStructSize = sizeof(ofn);
+    ofn.lStructSize = OPENFILENAME_SIZE_VERSION_400;   /* the pre-IE5 size: works on Win98 too */
     ofn.hwndOwner   = g_main;
     ofn.lpstrFilter = "Speakalive voice names (*.savn)\0*.savn\0All files (*.*)\0*.*\0";
     ofn.nFilterIndex= 1;
@@ -873,7 +876,7 @@ static void DoRestoreVoiceNames(void)
 
     file[0] = 0;
     ZeroMemory(&ofn, sizeof(ofn));
-    ofn.lStructSize = sizeof(ofn);
+    ofn.lStructSize = OPENFILENAME_SIZE_VERSION_400;   /* the pre-IE5 size: works on Win98 too */
     ofn.hwndOwner   = g_main;
     ofn.lpstrFilter = "Speakalive voice names (*.savn)\0*.savn\0All files (*.*)\0*.*\0";
     ofn.nFilterIndex= 1;
@@ -1399,12 +1402,17 @@ static INT_PTR CALLBACK ProgressDlgProc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp
 }
 
 /* Runs off the UI thread so a slow page never freezes the window. */
+typedef struct { char *url; long gen; } WebReq;
+
 static DWORD WINAPI WebThread(LPVOID param)
 {
-    char *url  = (char *)param;
-    char *text = Web_FetchText(url);
-    Mem_Free(url);
-    PostMessageA(g_main, WM_SA_WEBDONE, (WPARAM)text, 0);
+    WebReq *req  = (WebReq *)param;
+    char   *text = Web_FetchText(req->url);
+    long    gen  = req->gen;
+    Mem_Free(req->url);
+    Mem_Free(req);
+    /* The watchdog may already have disowned this fetch (gen check in the UI). */
+    PostMessageA(g_main, WM_SA_WEBDONE, (WPARAM)text, (LPARAM)gen);
     return 0;
 }
 
@@ -1436,12 +1444,32 @@ static void DoWebPage(void)
     }
     if (!full) return;
 
-    g_webBusy = TRUE;
-    SetStatus("Loading web page...");
     {
-        HANDLE th = CreateThread(NULL, 0, WebThread, full, 0, NULL);
-        if (th) CloseHandle(th);
-        else { Mem_Free(full); g_webBusy = FALSE; SetStatus("Could not start loading"); }
+        WebReq *req = (WebReq *)Mem_Alloc(sizeof(WebReq));
+        HANDLE  th;
+        if (!req) { Mem_Free(full); return; }
+        req->url = full;
+        req->gen = ++g_webGen;
+        g_webBusy = TRUE;
+        SetStatus("Loading web page...");
+        th = CreateThread(NULL, 0, WebThread, req, 0, NULL);
+        if (th) {
+            CloseHandle(th);
+            /* Watchdog: if the fetch thread ever wedges in WinINet, give up and
+             * report it after WEB_MS rather than leaving the load spinning. */
+            SetTimer(g_main, TIMER_WEB, WEB_MS, NULL);
+        } else {
+            /* CreateThread fails in the no-CRT build on Windows 9x, so fetch
+             * inline on this thread instead (mirrors the Save-to-Audio fallback).
+             * The window is busy for the fetch, but web reading then works; the
+             * result is shown through the normal WM_SA_WEBDONE path. */
+            long  gen = req->gen;
+            char *text;
+            Mem_Free(req);
+            text = Web_FetchText(full);
+            Mem_Free(full);
+            PostMessageA(g_main, WM_SA_WEBDONE, (WPARAM)text, (LPARAM)gen);
+        }
     }
 }
 
@@ -2173,6 +2201,18 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
     case WM_TIMER:
         if (wp == TIMER_AUTOSAVE && g_dirty) AutoSave();
         if (wp == TIMER_TRAY) RemoveTrayIcon();   /* balloon backstop timeout */
+        if (wp == TIMER_WEB) {
+            KillTimer(g_main, TIMER_WEB);
+            if (g_webBusy) {
+                g_webGen++;          /* disown the wedged fetch (see WM_SA_WEBDONE) */
+                g_webBusy = FALSE;
+                SetStatus("Web page timed out");
+                MessageBoxA(g_main,
+                    "The web page took too long to respond and was given up.\n\n"
+                    "Check the address and your internet connection.",
+                    APP_TITLE, MB_OK | MB_ICONWARNING);
+            }
+        }
         return 0;
 
     case WM_SA_SHOWTOAST:
@@ -2390,8 +2430,13 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
 
     case WM_SA_WEBDONE: {
         char *text = (char *)wp;
+        if ((long)lp != g_webGen) {   /* watchdog already gave up on this fetch */
+            if (text) Mem_Free(text);
+            return 0;
+        }
+        KillTimer(g_main, TIMER_WEB);
         g_webBusy = FALSE;
-        if (text) {
+        if (text && text[0]) {
             SetWindowTextA(g_text, text);
             Mem_Free(text);
             /* SetWindowText does not raise EN_CHANGE, so flag the unsaved
@@ -2402,11 +2447,24 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
             SetStatus("Web page loaded - press F5 to speak");
             SetFocus(g_text);
         } else {
+            /* Say specifically what went wrong (a bare "nothing happened" is no
+             * help): did it connect at all, and if so did it yield any text? */
+            char  msg[320];
+            DWORD bytes = Web_LastBytes();
+            if (text) {                 /* downloaded, but reduced to no text */
+                Mem_Free(text);
+                wsprintfA(msg, "The page was reached and %lu bytes were downloaded, "
+                          "but no readable text was found in it.", (unsigned long)bytes);
+            } else if (bytes > 0) {     /* downloaded, but could not be decoded */
+                wsprintfA(msg, "The page downloaded (%lu bytes) but its text could "
+                          "not be read.", (unsigned long)bytes);
+            } else {                    /* never connected / read nothing */
+                wsprintfA(msg, "Could not load that web page (network error %lu).\n\n"
+                          "Check the address and your internet connection.",
+                          (unsigned long)Web_LastError());
+            }
             SetStatus("Could not load the web page");
-            MessageBoxA(g_main,
-                "Could not load that web page.\n\n"
-                "Check the address and your internet connection.",
-                APP_TITLE, MB_OK | MB_ICONERROR);
+            MessageBoxA(g_main, msg, APP_TITLE, MB_OK | MB_ICONERROR);
         }
         return 0;
     }

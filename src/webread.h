@@ -7,4 +7,10 @@
  * network/parse failure.  Lines are separated with CR/LF for the edit box. */
 char *Web_FetchText(const char *url);
 
+/* Diagnostics for the most recent Web_FetchText call: how many raw bytes were
+ * downloaded, and the WinINet error code if the download itself failed (0 if it
+ * succeeded).  Lets the UI say specifically why a fetch produced no text. */
+DWORD Web_LastBytes(void);
+DWORD Web_LastError(void);
+
 #endif /* SPEAKALIVE_WEBREAD_H */
