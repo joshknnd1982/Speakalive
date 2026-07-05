@@ -6,8 +6,28 @@ rem  Produces a self-contained Speakalive.exe that depends only on DLLs
 rem  present on Windows 2000 (kernel32/user32/gdi32/comctl32/comdlg32/
 rem  ole32/oleaut32/advapi32/winmm/msacm32).  The C runtime is NOT linked
 rem  (/NODEFAULTLIB) because the VC runtime does not exist on Win2000.
+rem
+rem  Run "build.bat win9x" to target Windows 95/98/Me instead: the PE header is
+rem  patched to subsystem 4.0 (a 5.0 image will not load on 9x) and SA_WIN9X is
+rem  defined.  That build runs on Windows 98/Me as-is (SAPI 4 always, SAPI 5 if
+rem  the 5.1 runtime is present); bare Windows 95 needs IE installed for now.
 rem ===================================================================
 setlocal
+
+rem ---- optional target OS -------------------------------------------
+if /i "%~1"=="win9x" (
+    set "PE_MAJOR=4"
+    set "PE_MINOR=0"
+    set "SUBSYS=WINDOWS,4.0"
+    set "TARGETOS=Windows 95/98/Me"
+    set "WIN9XDEF=/DSA_WIN9X"
+) else (
+    set "PE_MAJOR=5"
+    set "PE_MINOR=0"
+    set "SUBSYS=WINDOWS,5.00"
+    set "TARGETOS=Windows 2000"
+    set "WIN9XDEF="
+)
 
 rem ===================================================================
 rem  PROGRAM METADATA - edit these to set the version and file details.
@@ -53,7 +73,7 @@ if not exist "%OUT%" mkdir "%OUT%"
 pushd "%OUT%"
 
 rem ---- common compiler flags ----------------------------------------
-set CFLAGS=/nologo /c /W3 /GS- /Gy /DWIN32 /D_WIN32_WINNT=0x0500 /DWINVER=0x0500 /DCOBJMACROS
+set CFLAGS=/nologo /c /W3 /GS- /Gy /DWIN32 /D_WIN32_WINNT=0x0500 /DWINVER=0x0500 /DCOBJMACROS %WIN9XDEF%
 set "SAPI4INC=C:\Program Files (x86)\Microsoft Speech SDK\Include"
 
 rem ---- write the version/metadata header ----------------------------
@@ -91,7 +111,7 @@ rc /nologo /fo speakalive.res "%SRC%\speakalive.rc" || goto :fail
 
 echo Linking...
 link /nologo /NODEFAULTLIB /ENTRY:WinMainCRTStartup ^
-     /SUBSYSTEM:WINDOWS,5.00 /MACHINE:X86 /MANIFEST:NO ^
+     /SUBSYSTEM:%SUBSYS% /MACHINE:X86 /MANIFEST:NO ^
      /OUT:Speakalive.exe ^
      nocrt.obj util.obj engine.obj audiofile.obj sapi5.obj sapi4.obj ^
      onecore.obj webread.obj main.obj speakalive.res ^
@@ -99,11 +119,11 @@ link /nologo /NODEFAULTLIB /ENTRY:WinMainCRTStartup ^
      ole32.lib oleaut32.lib advapi32.lib winmm.lib msacm32.lib ^
      wininet.lib shell32.lib sapi.lib uuid.lib || goto :fail
 
-echo Patching PE header for Windows 2000 (subsystem 5.0)...
-powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0tools\patch_pe.ps1" -Path "%OUT%\Speakalive.exe" || goto :fail
+echo Patching PE header for %TARGETOS% (subsystem %PE_MAJOR%.%PE_MINOR%)...
+powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0tools\patch_pe.ps1" -Path "%OUT%\Speakalive.exe" -Major %PE_MAJOR% -Minor %PE_MINOR% || goto :fail
 
 echo.
-echo BUILD OK -^> %OUT%\Speakalive.exe
+echo BUILD OK (%TARGETOS%) -^> %OUT%\Speakalive.exe
 popd
 endlocal
 exit /b 0

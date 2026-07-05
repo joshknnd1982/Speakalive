@@ -1,7 +1,12 @@
-# patch_pe.ps1 - force a PE32 image's OS and subsystem version down to 5.0
-# so the Windows loader will run it on Windows 2000.  The VS2022 linker
-# refuses /SUBSYSTEM:WINDOWS,5.00, so we patch the optional header directly.
-param([Parameter(Mandatory=$true)][string]$Path)
+# patch_pe.ps1 - force a PE32 image's OS and subsystem version down so the
+# Windows loader will run it on an older OS (5.0 = Windows 2000, 4.0 = Windows
+# 95/98/Me).  The VS linker ignores /SUBSYSTEM version numbers this low, so we
+# patch the optional header directly.
+param(
+    [Parameter(Mandatory=$true)][string]$Path,
+    [int]$Major = 5,
+    [int]$Minor = 0
+)
 
 $bytes = [System.IO.File]::ReadAllBytes($Path)
 $elfanew = [System.BitConverter]::ToInt32($bytes, 0x3C)
@@ -17,10 +22,10 @@ function SetWord([int]$off, [int]$val) {
     $script:bytes[$off+1] = [byte](($val -shr 8) -band 0xFF)
 }
 
-SetWord ($opt + 40) 5   # MajorOperatingSystemVersion
-SetWord ($opt + 42) 0   # MinorOperatingSystemVersion
-SetWord ($opt + 48) 5   # MajorSubsystemVersion
-SetWord ($opt + 50) 0   # MinorSubsystemVersion
+SetWord ($opt + 40) $Major   # MajorOperatingSystemVersion
+SetWord ($opt + 42) $Minor   # MinorOperatingSystemVersion
+SetWord ($opt + 48) $Major   # MajorSubsystemVersion
+SetWord ($opt + 50) $Minor   # MinorSubsystemVersion
 
 [System.IO.File]::WriteAllBytes($Path, $bytes)
-Write-Host "Patched OS/subsystem version to 5.0 -> $Path"
+Write-Host "Patched OS/subsystem version to $Major.$Minor -> $Path"

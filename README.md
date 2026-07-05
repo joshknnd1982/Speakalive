@@ -172,6 +172,16 @@ build.bat
 
 This produces `build\Speakalive.exe`.
 
+### Targeting Windows 95, 98 or Me
+
+By default the build targets Windows 2000 and up. To build for the Windows 9x family instead, run:
+
+```
+build.bat win9x
+```
+
+This patches the executable's subsystem to 4.0 (a 2000-era 5.0 image will not load on 9x) and defines `SA_WIN9X`. The resulting file runs on Windows 98 and Me as it is, with SAPI 4 always available and SAPI 5 available if the SAPI 5.1 runtime is installed (OneCore and the follow-the-system dark mode are Windows 10 and 11 features and are simply absent). Bare Windows 95 additionally needs Internet Explorer installed for now, because the web-page reader and the common controls are loaded at start-up rather than on demand. The default `build.bat` (Windows 2000 target) is unchanged.
+
 ### Setting the version and metadata
 
 The program's version number and the details that show up in the executable's Properties then Details tab in Windows Explorer (description, company, copyright, and so on) are set in one place: a block of variables near the top of `build.bat`, just under the `setlocal` line. Edit those values, run `build.bat`, and the new metadata is baked into `Speakalive.exe`.
