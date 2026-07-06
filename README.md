@@ -2,9 +2,10 @@
 
 At the speed of light and with the spirit of the community, the Speakonia phoenix flies again
 
-Speakalive is a lightweight, fully accessible text-to-speech program for Windows that puts blind and visually impaired users first. You type or paste some text, pick a voice, and Speakalive reads it aloud or saves it to an audio file. It features a graphical user interface (GUI) that is easy to drive from the keyboard with on-screen elements that are clearly labelled for screen readers such as [NVDA](https://nvaccess.org/about-nvda/) and [JAWS](https://www.freedomscientific.com/products/software/jaws/). A dark mode that follows your system, and word-by-word follow-along highlighting are all included. The entire program is a single, self-contained executable file of 31.5 kilobytes that runs on every version of Windows from Windows 2000 through Windows 11, with no runtime or installer to fight with.
+Speakalive is a lightweight, fully accessible text-to-speech program for Windows that puts blind and visually impaired users first. You type or paste some text, choose a voice, and Speakalive reads it aloud or saves it to an audio file. It features a graphical user interface (GUI) that is easy to drive from the keyboard with on-screen elements that are clearly labelled for screen readers such as [NVDA](https://nvaccess.org/about-nvda/) and [JAWS](https://www.freedomscientific.com/products/software/jaws/). A dark mode that follows your system, and word-by-word follow-along highlighting are all included. The entire program is a single, self-contained executable file that runs on every version of Windows from Windows 95 through Windows 11, with no runtime or installer to fight with.
+The official Speakalive binary is just 31.5 kilobytes. We can do this because the program is written entirely in C and uses native Win32 API's that have been a thing for about 30 years. Furthermore, recent Speakalive binaries (2002.2.1 and later) are squeezed with [UPX](https://upx.github.io) to ensure the absolute smallest size possible.
 
-Speakalive aims to be a revival of Speakonia by CFS-Technologies, the little program that served as many people's gateway into creating text-to-speech content, with notable examples being [Thunderbirds101](https://www.youtube.com/Thunderbirds101) and AT88TV. It is also inspired by [Balabolka](https://www.cross-plus-a.com/balabolka.htm).
+Speakalive aims to be a revival of Speakonia by CFS-Technologies, the little program that served as many people's gateway into creating text-to-speech content, with notable examples of content creators being [Thunderbirds101](https://www.youtube.com/Thunderbirds101) and AT88TV. It is also inspired by [Balabolka](https://www.cross-plus-a.com/balabolka.htm).
 
 ## Versioning
 
@@ -14,21 +15,82 @@ Speakalive is a retro style program through and through. To show commitment to t
 
 Speakalive speaks your text through whichever speech engines are installed on your computer: SAPI 4, SAPI 5, and the modern Windows OneCore voices on Windows 10 and 11. Each engine gets its own tab, and only the engines you actually have are shown, so the program automatically fits the machine it is running on. You can choose any installed voice, give it a short friendly name of your own, adjust the speaking rate and pitch (and the volume on SAPI 5), and start, pause, and stop the speech with single keypresses. You can save what you hear to a WAV or MP3 file in mono or stereo, and save the text you have written to a plain text file. Speakalive understands SAPI 4 control tags and SAPI 5 XML / SSML markup, so you can fine-tune pronunciation, emphasis, and timing right inside your text. A dark mode follows your Windows theme on Windows 10 and 11 and can be switched on by hand on older systems.
 
-## Running Speakalive
+## Speakalive setup
+
+### Compiling
+
+#### Requirements
+
+* Visual Studio 2022, [downloadable here](https://aka.ms/vs/17/release/vs_community.exe), with the desktop development with C++ toolset. Though Speakalive is written in C, the desktop development with C++ toolset includes libraries and SDK's that also allow C programs to compile.
+* The SAPI 4 SDK, [downloadable here](https://datajake.braillescreen.net/TTS/SAPI/Microsoft/SDKs/SAPI4SDK.exe).
+
+#### Building the binary
+
+1. Press Windows + R, type cmd and press Enter.
+2. Clone the Speakalive repo.
+    ````
+    git clone https://github.com/seedy60/Speakalive
+    ```
+3. Compile the binary.
+    ```
+    cd Speakalive
+    build.bat
+    ```
+
+Upon a successful build, you will find speakalive.exe inside the build folder. Don't worry about the .obj and .res files, the executable file is all you need.
+
+#### Targeting Windows 95, 98 or Me
+
+By default the build targets Windows 2000 and higher. To allow the program to run on Windows 9x, run:
+
+```
+build.bat win9x
+```
+
+Running build.bat on its own will patch the executable's subsystem version to 5.0, while the win9x argument patches it to 4.0.  Subsystem 5.0 executables will refuse to run on Windows 9x because the version number is too high. Windows 2000's internal version number is 5.0, while Windows 95's version number is 4.0. The resulting file runs on Windows 98 and Me as it is, with SAPI 4 always available on Windows 2000 and SAPI 5 available if the [SAPI 5.1 runtime](https://datajake.braillescreen.net/TTS/SAPI/Microsoft/Voices/Sapi51.msi) is installed. OneCore and the follow-the-system dark mode setting are Windows 10 and 11 features and are simply absent on older Windows versions. Windows 95 needs Internet Explorer 4.0 or higher for webpage reading to work.
+
+#### Setting the version and metadata
+
+The program's version number and the details that show up in the executable's Properties then Details tab in Windows Explorer (description, company, copyright, and so on) are set in one place: a block of variables near the top of `build.bat`, just under the `setlocal` line. Edit those values, run `build.bat`, and the new metadata is baked into `Speakalive.exe`.
+
+The variables are:
+
+* `VER_MAJOR`, `VER_MINOR`, `VER_PATCH`, `VER_BUILD`: the four parts of the version number, E.G. 2, 1, 0, 0 for version 2.1.0.0. These set both the File version and the Product version.
+* `PRODUCT_NAME`: the product name, E.G. Speakalive.
+* `FILE_DESC`: the file description shown most prominently, E.G. Speakalive text-to-speech.
+* `COMPANY`: the company name.
+* `COPYRIGHT`: the legal copyright line.
+* `INTERNAL_NAME`: the internal name.
+* `ORIG_FILENAME`: the original file name, E.G. Speakalive.exe.
+* `COMMENTS`: a free-form comment.
+
+For example, to cut version 2.0.0.0 with your own description, change the top of `build.bat` to:
+
+```
+set VER_MAJOR=2
+set VER_MINOR=0
+set VER_PATCH=0
+set VER_BUILD=0
+set "PRODUCT_NAME=Speakalive"
+set "FILE_DESC=My custom Speakalive build"
+set "COMPANY=Your Name"
+set "COPYRIGHT=Copyright 2026 Your Name"
+```
+
+then run `build.bat`. Keep the quotes around the text values, and avoid the characters `&`, `<`, `>`, `|`, and `^` inside them. On each build these variables are written into `src\verinfo.h` (a generated file), which the resource script reads, so you do not edit `verinfo.h` yourself.
+
+To run on Windows 2000 and lower, the build does not link the Visual C++ runtime (which does not exist there). Instead it compiles 32-bit with `/NODEFAULTLIB`, supplies its own tiny runtime, patches the executable's subsystem to an appropriate version number, and keeps the import table to DLLs that ship with those versions. Anything newer, such as the WinRT API's used for OneCore voices and the dark title bar, is loaded at run time, so the same executable still loads on Windows 2000 and simply leaves those features out where the system cannot provide them.
 
 ### Compiled
 
-Speakalive is a single, portable `Speakalive.exe` with no dependencies beyond the operating system itself, not even the Visual C++ runtime. Grab `Speakalive.exe` from the releases page (or build it yourself, see Compiling below), put it wherever you like, and run it. There is nothing to install. The same file runs on Windows 2000, XP, Vista, 7, 8, 8.1, 10, and 11.
+Speakalive is a single, portable  executable file with no dependencies beyond the operating system itself, not even the Visual C++ runtime is required. Simply [download the latest release binary](https://github.com/seedy60/Speakalive/releases/latest/download/speakalive.exe), put it wherever you like, and run it. There is nothing to install. The same file runs on Windows 95, NT 4.0, 98, 2000, Me, XP, Vista, 7, 8, 8.1, 10, and 11.
 
-Only one copy of Speakalive runs at a time. If it is already open and you launch it again, the running window is brought to the front instead of a second copy starting, so you never end up with two of them fighting over the speakers.
+Only one copy of Speakalive runs at a time. If it is already open and you launch it again, the running window is brought to the front instead of a second copy starting, so you never end up with 5 or 6 Speakkalive instances cluttering up your OS.
 
-* On Windows 10 and 11 you get all three engines: SAPI 4 (if installed), SAPI 5, and OneCore.
-* On Windows 8.1 down to Windows XP you get SAPI 4 (if installed) and SAPI 5.
-* On Windows 2000 you get SAPI 4, plus SAPI 5 if the SAPI 5.1 redistributable has been installed.
-
-### from source
-
-Speakalive is written in C using the native Win32 API. To build it you need Visual Studio (any edition with the C++ workload) and the Windows SDK. For the SAPI 4 engine you also need the Microsoft Speech SDK 4 installed at `C:\Program Files (x86)\Microsoft Speech SDK`. See Compiling below for the one-line build command.
+* On Windows 10 and 11, you get all three engines: SAPI 4 (if installed), SAPI 5, and OneCore.
+* On Windows 8.1 down to Windows XP, you get SAPI 4 (if installed) and SAPI 5.
+* On Windows 2000, you get SAPI 4, plus SAPI 5 if you install the SAPI 5.1 redistributable.
+* On Windows Me down to 95, Install the [SAPI 4 runtime](https://datajake.braillescreen.net/TTS/SAPI/Microsoft/Tools/spchapi.exe) and the [Classic Microsoft TTS voice package](https://datajake.braillescreen.net/TTS/SAPI/Microsoft/Voices/msttsl.exe) to get SAPI 4 working.
 
 ## Choosing a speech engine and voice
 
@@ -160,56 +222,4 @@ Speakalive is built to be operated entirely from the keyboard and to read well u
 | Tab / Shift + Tab | Move between controls |
 | Arrow keys | Adjust the focused slider, or switch the focused engine tab |
 | Alt + letter | Jump to the labelled control (E.G. Alt + R for Rate) |
-| Alt + F4 | Exit |
-
-## Compiling
-
-Speakalive builds with a single command from a Visual Studio environment:
-
-```
-build.bat
-```
-
-This produces `build\Speakalive.exe`.
-
-### Targeting Windows 95, 98 or Me
-
-By default the build targets Windows 2000 and up. To build for the Windows 9x family instead, run:
-
-```
-build.bat win9x
-```
-
-This patches the executable's subsystem to 4.0 (a 2000-era 5.0 image will not load on 9x) and defines `SA_WIN9X`. The resulting file runs on Windows 98 and Me as it is, with SAPI 4 always available and SAPI 5 available if the SAPI 5.1 runtime is installed (OneCore and the follow-the-system dark mode are Windows 10 and 11 features and are simply absent). Bare Windows 95 additionally needs Internet Explorer installed for now, because the web-page reader and the common controls are loaded at start-up rather than on demand. The default `build.bat` (Windows 2000 target) is unchanged.
-
-### Setting the version and metadata
-
-The program's version number and the details that show up in the executable's Properties then Details tab in Windows Explorer (description, company, copyright, and so on) are set in one place: a block of variables near the top of `build.bat`, just under the `setlocal` line. Edit those values, run `build.bat`, and the new metadata is baked into `Speakalive.exe`.
-
-The variables are:
-
-* `VER_MAJOR`, `VER_MINOR`, `VER_PATCH`, `VER_BUILD`: the four parts of the version number, E.G. 2, 1, 0, 0 for version 2.1.0.0. These set both the File version and the Product version.
-* `PRODUCT_NAME`: the product name, E.G. Speakalive.
-* `FILE_DESC`: the file description shown most prominently, E.G. Speakalive text-to-speech.
-* `COMPANY`: the company name.
-* `COPYRIGHT`: the legal copyright line.
-* `INTERNAL_NAME`: the internal name.
-* `ORIG_FILENAME`: the original file name, E.G. Speakalive.exe.
-* `COMMENTS`: a free-form comment.
-
-For example, to cut version 2.0.0.0 with your own description, change the top of `build.bat` to:
-
-```
-set VER_MAJOR=2
-set VER_MINOR=0
-set VER_PATCH=0
-set VER_BUILD=0
-set "PRODUCT_NAME=Speakalive"
-set "FILE_DESC=My custom Speakalive build"
-set "COMPANY=Your Name"
-set "COPYRIGHT=Copyright 2026 Your Name"
-```
-
-then run `build.bat`. Keep the quotes around the text values, and avoid the characters `&`, `<`, `>`, `|`, and `^` inside them. On each build these variables are written into `src\verinfo.h` (a generated file), which the resource script reads, so you do not edit `verinfo.h` yourself.
-
-To run on Windows 2000, the build does not link the Visual C++ runtime (which does not exist there). Instead it compiles 32-bit with `/NODEFAULTLIB`, supplies its own tiny runtime, patches the executable's subsystem to 5.0, and keeps the import table to DLLs that ship with Windows 2000. Anything newer, such as the WinRT APIs used for OneCore voices and the dark title bar, is loaded at run time, so the same executable still loads on Windows 2000 and simply leaves those features out where the system cannot provide them.
+| Alt + F4 | Exit
