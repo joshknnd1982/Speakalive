@@ -171,7 +171,9 @@ Like Speakonia, Speakalive can read a web page aloud.
 3. Speakalive fetches the page in the background (so the window never freezes), strips out the menus, scripts, and styling, and drops the readable text into the Text to speak box.
 4. Press F5 to hear it, or edit and save it like any other text.
 
-The page is downloaded with the system's own internet settings, so it works through proxies and over HTTPS, on every Windows from 2000 up. If a page cannot be reached, Speakalive tells you so. The reader keeps the readable text and discards the page furniture; it is a practical text extractor rather than a full browser, so very script-heavy pages may come through with less of their content.
+The page is downloaded with the system's own internet settings, so it works through proxies and over HTTPS, on every Windows from 95 up. If a page cannot be reached, Speakalive tells you so. The reader keeps the readable text and discards the page furniture; it is a practical text extractor rather than a full browser, so very script-heavy pages may come through with less of their content.
+
+There are projects that can allow older versions of Windows to access modern HTTPS sites. One of these is the [WebOne proxy server](https://github.com/atauenis/webone).
 
 ## Saving your text
 
