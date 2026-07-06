@@ -89,6 +89,7 @@ static BOOL g_paused   = FALSE;
 static BOOL g_saving   = FALSE;    /* guards re-entry during a file render */
 static BOOL g_webBusy  = FALSE;    /* a web page fetch is in flight        */
 static long g_webGen   = 0;        /* bumped to disown a timed-out fetch    */
+static BOOL g_noEngines = FALSE;   /* no speech engine present - warn once shown */
 static HWND g_lastFocus = NULL;    /* control to restore focus to on return*/
 static HWND g_progressDlg = NULL;  /* modeless "Saving Audio" dialog, or NULL  */
 static NOTIFYICONDATAA g_nid;      /* notification-area icon for save toasts   */
@@ -271,6 +272,9 @@ static void SwitchEngine(int index)
 
     if (e->Init && !e->Init(e)) {
         SetStatus("Engine failed to initialise");
+        MessageBoxA(g_main, "That speech engine could not be started.\n\n"
+            "It may not be installed correctly, or another program may be using it.",
+            APP_TITLE, MB_OK | MB_ICONWARNING);
         return;
     }
     g_engine = e;
@@ -2149,6 +2153,7 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
         count = Engines_Count();
         if (count == 0) {
             SetStatus("No speech engines found on this system");
+            g_noEngines = TRUE;   /* announced once the window is up (see SpeakaliveMain) */
             EnableWindow(g_speak, FALSE);
             EnableWindow(g_pause, FALSE);
             EnableWindow(g_stop, FALSE);
@@ -2306,6 +2311,7 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
                 /* Can't switch engines mid-render - put the tab back. */
                 SendMessageA(g_tab, TCM_SETCURSEL, g_engineIndex, 0);
                 SetStatus("Please wait - saving audio");
+                MessageBeep(MB_ICONASTERISK);
             } else {
                 SwitchEngine(sel);
             }
@@ -2560,6 +2566,13 @@ int SpeakaliveMain(void)
 
     /* Offer to recover text if the last session ended abnormally. */
     CheckRecovery();
+
+    /* With no engine, speech is impossible - say so plainly (an announced box,
+     * not just the status bar) now that the window is visible. */
+    if (g_noEngines)
+        MessageBoxA(g_main, "Speakalive could not find any speech engines on this "
+            "computer, so it cannot speak.\n\nInstall SAPI 4 or SAPI 5 voices and "
+            "restart Speakalive.", APP_TITLE, MB_OK | MB_ICONWARNING);
 
     accel = LoadAcceleratorsA(g_inst, MAKEINTRESOURCEA(IDA_ACCEL));
 

@@ -198,17 +198,7 @@ static BOOL FetchRaw(const char *url, char **outBuf, DWORD *outLen)
 
     *outBuf = NULL; *outLen = 0;
     g_lastBytes = 0; g_lastErr = 0;
-    /* On the Windows 9x build, use the configured proxy but skip auto-proxy
-     * (WPAD) detection: on Windows 98 a fresh session's WPAD lookup can hang for
-     * a very long time when no wpad host answers.  Newer Windows handles WPAD
-     * without hanging, so the normal build keeps full PRECONFIG behaviour (some
-     * networks rely on auto-detect to find their proxy). */
-#ifdef SA_WIN9X
-    hNet = InternetOpenA("Speakalive", INTERNET_OPEN_TYPE_PRECONFIG_WITH_NO_AUTOPROXY,
-                         NULL, NULL, 0);
-#else
     hNet = InternetOpenA("Speakalive", INTERNET_OPEN_TYPE_PRECONFIG, NULL, NULL, 0);
-#endif
     if (!hNet) { g_lastErr = GetLastError(); return FALSE; }
 
     /* Bound every stage so a stuck connect/receive fails with an error instead
