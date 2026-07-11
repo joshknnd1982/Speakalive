@@ -44,6 +44,8 @@
 #define TRAY_MS          30000
 #define TIMER_WEB        3          /* watchdog: give up on a stuck web fetch */
 #define WEB_MS           25000
+#define TIMER_CLIP       4          /* deferred read of a clipboard change    */
+#define CLIP_MS          150
 
 /* Slider ranges (normalised inside the engines). */
 #define RATE_MIN   0
@@ -82,6 +84,16 @@ static BOOL g_highlight = FALSE;   /* select the spoken word in the text box.
                                     * Off by default: the selection changes make
                                     * a screen reader talk over the speech. */
 static BOOL g_stereo   = FALSE;    /* save audio as stereo (else mono) */
+static BOOL g_speakClip = FALSE;   /* speak text as it is copied to the clipboard */
+static HWND g_clipNext  = NULL;    /* next window in the clipboard-viewer chain    */
+static int  g_clipListener = 0;    /* using the Vista+ format listener, not the chain */
+
+/* WM_CLIPBOARDUPDATE and the format-listener APIs are Vista+ (bound at run time
+ * so the executable still loads on Windows 2000/9x). */
+#ifndef WM_CLIPBOARDUPDATE
+#define WM_CLIPBOARDUPDATE 0x031D
+#endif
+typedef BOOL (WINAPI *PFN_CLIPFMT)(HWND);
 static BOOL g_dirty    = FALSE;    /* text changed since the last autosave */
 static BOOL g_modified = FALSE;    /* text changed since the last text-file save */
 static BOOL g_speaking = FALSE;
@@ -114,7 +126,7 @@ static INT_PTR CALLBACK ProgressDlgProc(HWND, UINT, WPARAM, LPARAM);
 /* Settings loaded from the registry at start-up. */
 static int  g_haveSettings = 0;
 static int  g_loadRate, g_loadPitch, g_loadVol;
-static int  g_loadDark, g_loadFollowOs;
+static int  g_loadDark, g_loadFollowOs, g_loadSpeakClip;
 static char g_loadEngine[32];
 static char g_loadVoice[256];
 static BOOL g_dark     = FALSE;    /* dark theme active                   */
@@ -499,6 +511,126 @@ static void DoReset(void)
     SendMessageA(g_volume, TBM_SETPOS, TRUE, VOL_DEF);
     ApplyAllSliders();
     SetStatus("Sliders reset to default");
+}
+
+/* ---- speak arbitrary text (clipboard / date / time) ------------------------
+ * Speak a one-off string through the current engine, always literally (never as
+ * markup - the text is not the user's typed passage) and without the markup
+ * check or error dialogs DoSpeak uses, so an auto-speak on copy stays quiet. */
+static void SpeakTextDirect(const char *text)
+{
+    if (g_saving || !text || !text[0] || !g_engine || !g_engine->Speak) return;
+    if (g_engine->Speak(g_engine, text, FALSE, g_main)) {
+        g_speaking = TRUE; g_paused = FALSE;
+        SetStatus("Speaking");
+    }
+}
+
+/* Speak whatever plain text is on the clipboard right now (used by the
+ * speak-on-copy watcher).  Copy it out and release the clipboard before
+ * speaking - holding it open would block whatever app just did the copy. */
+static void SpeakClipboard(void)
+{
+    char *copy = NULL;
+    if (!OpenClipboard(g_main)) return;
+    {
+        /* Prefer the Unicode text most apps put on the clipboard; fall back to
+         * ANSI CF_TEXT. */
+        HANDLE hw = GetClipboardData(CF_UNICODETEXT);
+        if (hw) {
+            const WCHAR *w = (const WCHAR *)GlobalLock(hw);
+            if (w && w[0]) copy = WideToAnsi(w);
+            if (w) GlobalUnlock(hw);
+        }
+        if (!copy) {
+            HANDLE ha = GetClipboardData(CF_TEXT);
+            if (ha) {
+                const char *p = (const char *)GlobalLock(ha);
+                if (p && p[0]) copy = StrDupA(p);
+                if (p) GlobalUnlock(ha);
+            }
+        }
+    }
+    CloseClipboard();
+    if (copy) { SpeakTextDirect(copy); Mem_Free(copy); }
+}
+
+/* Speak the current date, e.g. "Saturday, July 11th, 2026". */
+static void DoSpeakDate(void)
+{
+    static const char *days[] = { "Sunday","Monday","Tuesday","Wednesday",
+                                  "Thursday","Friday","Saturday" };
+    static const char *months[] = { "January","February","March","April","May",
+                                    "June","July","August","September","October",
+                                    "November","December" };
+    SYSTEMTIME  st;
+    const char *suffix;
+    char        buf[80];
+    int         d;
+    GetLocalTime(&st);
+    d = st.wDay;
+    if (d >= 11 && d <= 13) suffix = "th";
+    else switch (d % 10) {
+        case 1:  suffix = "st"; break;
+        case 2:  suffix = "nd"; break;
+        case 3:  suffix = "rd"; break;
+        default: suffix = "th"; break;
+    }
+    wsprintfA(buf, "%s, %s %d%s, %d", days[st.wDayOfWeek % 7],
+              months[(st.wMonth - 1) % 12], d, suffix, st.wYear);
+    SetStatus(buf);
+    SpeakTextDirect(buf);
+}
+
+/* Speak the current time in 12-hour form, e.g. "4:42 PM". */
+static void DoSpeakTime(void)
+{
+    SYSTEMTIME st;
+    char       buf[40];
+    int        h12;
+    GetLocalTime(&st);
+    h12 = st.wHour % 12; if (h12 == 0) h12 = 12;
+    wsprintfA(buf, "%d:%02d %s", h12, st.wMinute, st.wHour < 12 ? "AM" : "PM");
+    SetStatus(buf);
+    SpeakTextDirect(buf);
+}
+
+/* Stop receiving clipboard-change notifications, WITHOUT clearing g_speakClip
+ * (so it can still be saved as "on" at exit).  Used by both the toggle-off path
+ * and WM_DESTROY. */
+static void ClipWatchUnregister(void)
+{
+    if (!g_speakClip) return;
+    KillTimer(g_main, TIMER_CLIP);   /* drop any deferred read still pending */
+    if (g_clipListener) {
+        PFN_CLIPFMT rem = (PFN_CLIPFMT)GetProcAddress(GetModuleHandleA("user32.dll"),
+                                                      "RemoveClipboardFormatListener");
+        if (rem) rem(g_main);
+        g_clipListener = 0;
+    } else {
+        ChangeClipboardChain(g_main, g_clipNext);
+        g_clipNext = NULL;
+    }
+}
+
+/* Turn the speak-on-copy watcher on or off.  Prefers the Vista+ format listener
+ * (WM_CLIPBOARDUPDATE), which is reliable on modern Windows; falls back to the
+ * old clipboard-viewer chain (WM_DRAWCLIPBOARD) on Windows 2000/9x, which
+ * WndProc forwards along with WM_CHANGECBCHAIN. */
+static void ClipboardWatchSet(BOOL on)
+{
+    if (on && !g_speakClip) {
+        PFN_CLIPFMT add = (PFN_CLIPFMT)GetProcAddress(GetModuleHandleA("user32.dll"),
+                                                      "AddClipboardFormatListener");
+        if (add && add(g_main)) g_clipListener = 1;
+        else { g_clipNext = SetClipboardViewer(g_main); g_clipListener = 0; }
+        g_speakClip = TRUE;
+    } else if (!on && g_speakClip) {
+        ClipWatchUnregister();
+        g_speakClip = FALSE;
+    }
+    CheckMenuItem(g_menu, IDM_SPEAKCLIP,
+                  MF_BYCOMMAND | (g_speakClip ? MF_CHECKED : MF_UNCHECKED));
 }
 
 /* Background render thread: synthesise the whole text to the audio file, then
@@ -1934,7 +2066,7 @@ static void AudioMenuInit(void)
     g_audioMenu = CreatePopupMenu();
     if (speech && g_audioMenu)
         InsertMenuA(speech, IDM_HIGHLIGHT, MF_BYCOMMAND | MF_POPUP | MF_STRING,
-                    (UINT_PTR)g_audioMenu, "Audio Output &Device");
+                    (UINT_PTR)g_audioMenu, "Audio &Output Device");
     AudioDeviceResolve();
 }
 
@@ -1953,6 +2085,7 @@ static void LoadSettings(void)
     g_stereo    = RegGetDword(k, "Stereo",    (DWORD)g_stereo)    ? TRUE : FALSE;
     g_loadDark     = RegGetDword(k, "Dark", 0)     ? 1 : 0;
     g_loadFollowOs = RegGetDword(k, "FollowOs", 1) ? 1 : 0;
+    g_loadSpeakClip = RegGetDword(k, "SpeakClipboard", 0) ? 1 : 0;
     g_loadRate  = ClampI((int)RegGetDword(k, "Rate",   RATE_DEF),  RATE_MIN,  RATE_MAX);
     g_loadPitch = ClampI((int)RegGetDword(k, "Pitch",  PITCH_DEF), PITCH_MIN, PITCH_MAX);
     g_loadVol   = ClampI((int)RegGetDword(k, "Volume", VOL_DEF),   VOL_MIN,   VOL_MAX);
@@ -1973,6 +2106,7 @@ static void SaveSettings(void)
     RegSetDword(k, "XmlMode",   (DWORD)(g_xmlMode   ? 1 : 0));
     RegSetDword(k, "Highlight", (DWORD)(g_highlight ? 1 : 0));
     RegSetDword(k, "Stereo",    (DWORD)(g_stereo    ? 1 : 0));
+    RegSetDword(k, "SpeakClipboard", (DWORD)(g_speakClip ? 1 : 0));
     RegSetDword(k, "Dark",      (DWORD)(g_dark      ? 1 : 0));
     RegSetDword(k, "FollowOs",  (DWORD)(g_followOs  ? 1 : 0));
     RegSetDword(k, "Rate",   (DWORD)TbPos(g_rate));
@@ -2212,6 +2346,10 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
     case WM_TIMER:
         if (wp == TIMER_AUTOSAVE && g_dirty) AutoSave();
         if (wp == TIMER_TRAY) RemoveTrayIcon();   /* balloon backstop timeout */
+        if (wp == TIMER_CLIP) {                   /* deferred clipboard read */
+            KillTimer(g_main, TIMER_CLIP);
+            if (g_speakClip) SpeakClipboard();
+        }
         if (wp == TIMER_WEB) {
             KillTimer(g_main, TIMER_WEB);
             if (g_webBusy) {
@@ -2360,6 +2498,13 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
         case IDM_VOICEEXPORT:           DoBackupVoiceNames();  return 0;
         case IDM_VOICEIMPORT:           DoRestoreVoiceNames(); return 0;
         case IDM_TAGS:                  DoShowTags();   return 0;
+        case IDM_SPEAKDATE:             DoSpeakDate();  return 0;
+        case IDM_SPEAKTIME:             DoSpeakTime();  return 0;
+        case IDM_SPEAKCLIP:
+            ClipboardWatchSet(!g_speakClip);
+            SetStatus(g_speakClip ? "Now speaking text you copy"
+                                  : "No longer speaking copied text");
+            return 0;
         case IDM_ABOUT:                 DoAbout();      return 0;
         case IDM_EXIT:  SendMessageA(hwnd, WM_CLOSE, 0, 0); return 0;
         case IDM_XML:
@@ -2418,6 +2563,21 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
         return 0;
     case WM_SA_S4NEXT:               /* SAPI 4 finished a chunk - feed the next */
         Sapi4_SpeakNextChunk((long)wp);
+        return 0;
+
+    case WM_CLIPBOARDUPDATE:          /* Vista+ format listener: clipboard changed */
+        /* Read after a short delay, not here: some apps (browsers copying page
+         * text) populate the clipboard asynchronously, so it is empty at this
+         * instant.  Re-arming the timer also coalesces a burst of updates. */
+        if (g_speakClip && g_clipListener) SetTimer(g_main, TIMER_CLIP, CLIP_MS, NULL);
+        return 0;
+    case WM_DRAWCLIPBOARD:            /* clipboard-viewer chain: clipboard changed */
+        if (g_speakClip) SetTimer(g_main, TIMER_CLIP, CLIP_MS, NULL);
+        if (g_clipNext) SendMessageA(g_clipNext, msg, wp, lp);   /* keep the chain going */
+        return 0;
+    case WM_CHANGECBCHAIN:           /* a viewer left the chain - repair our link */
+        if ((HWND)wp == g_clipNext) g_clipNext = (HWND)lp;
+        else if (g_clipNext) SendMessageA(g_clipNext, msg, wp, lp);
         return 0;
 
     case WM_INITMENUPOPUP:
@@ -2494,6 +2654,7 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
     case WM_DESTROY: {
         char path[MAX_PATH];
         KillTimer(hwnd, TIMER_AUTOSAVE);
+        ClipWatchUnregister();      /* stop watching (leaves g_speakClip for SaveSettings) */
         RemoveTrayIcon();
         SaveSettings();
         /* A clean exit means there is nothing to recover next time. */
@@ -2579,6 +2740,9 @@ int SpeakaliveMain(void)
         MessageBoxA(g_main, "Speakalive could not find any speech engines on this "
             "computer, so it cannot speak.\n\nInstall SAPI 4 or SAPI 5 voices and "
             "restart Speakalive.", APP_TITLE, MB_OK | MB_ICONWARNING);
+
+    /* Resume watching the clipboard if that was left on last session. */
+    if (g_loadSpeakClip) ClipboardWatchSet(TRUE);
 
     accel = LoadAcceleratorsA(g_inst, MAKEINTRESOURCEA(IDA_ACCEL));
 

@@ -13,7 +13,7 @@ Speakalive is a retro style program through and through. To show commitment to t
 
 ## Speakalive features
 
-Speakalive speaks your text through whichever speech engines are installed on your computer: SAPI 4, SAPI 5, and the modern Windows OneCore voices on Windows 10 and 11. Each engine gets its own tab, and only the engines you actually have are shown, so the program automatically fits the machine it is running on. You can choose any installed voice, give it a short friendly name of your own, adjust the speaking rate and pitch (and the volume on SAPI 5), and start, pause, and stop the speech with single keypresses. You can save what you hear to a WAV or MP3 file in mono or stereo, and save the text you have written to a plain text file. Speakalive understands SAPI 4 control tags and SAPI 5 XML / SSML markup, so you can fine-tune pronunciation, emphasis, and timing right inside your text. A dark mode follows your Windows theme on Windows 10 and 11 and can be switched on by hand on older systems.
+Speakalive speaks your text through whichever speech engines are installed on your computer: SAPI 4, SAPI 5, and the modern Windows OneCore voices on Windows 10 and 11. Each engine gets its own tab, and only the engines you actually have are shown, so the program automatically fits the machine it is running on. You can choose any installed voice, give it a short friendly name of your own, adjust the speaking rate and pitch (and the volume on SAPI 5), and start, pause, and stop the speech with single keypresses. You can save what you hear to a WAV or MP3 file in mono or stereo, and save the text you have written to a plain text file. It can speak the current date and time on demand, and read text aloud as soon as you copy it anywhere in Windows. Speakalive understands SAPI 4 control tags and SAPI 5 XML / SSML markup, so you can fine-tune pronunciation, emphasis, and timing right inside your text. A dark mode follows your Windows theme on Windows 10 and 11 and can be switched on by hand on older systems.
 
 ## Speakalive setup
 
@@ -128,6 +128,14 @@ Restoring merges: names in the file are applied on top of whatever you already h
 4. Press F7 to stop.
 
 You can also use the Speech menu, which lists every action together with its shortcut.
+
+## Speaking the date and time
+
+Choose Speech then Speak Date to hear today's date read out in full, E.G. "Saturday, July 11th, 2026", or Speech then Speak Time to hear the current time, E.G. "4:42 PM". Both use the voice, rate, and pitch you have set, and neither changes the text in the box.
+
+## Speaking text you copy
+
+Speakalive can read text aloud the moment you copy it anywhere in Windows, so you can hear a selection from a web page, document, or e-mail without pasting it in. Turn it on with Speech then Speak Copied Text (it is off by default, and the menu shows a tick when it is on). From then on, whenever you copy text to the clipboard, Speakalive speaks it in the current voice. Turn it off the same way. The choice is remembered between sessions, so if you leave it on it will still be on next time you start Speakalive.
 
 ## Adjusting rate, pitch and volume
 

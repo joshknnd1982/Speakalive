@@ -44,6 +44,9 @@
 #define IDM_VOICEEXPORT 2018
 #define IDM_VOICEIMPORT 2019
 #define IDM_TAGS        2020
+#define IDM_SPEAKCLIP   2021
+#define IDM_SPEAKDATE   2022
+#define IDM_SPEAKTIME   2023
 
 /* Audio Output Device submenu: 2100 = Default, 2100 + 1 + i = waveOut device i.
  * The submenu is built at run time, so these are a reserved command range. */

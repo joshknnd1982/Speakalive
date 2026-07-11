@@ -46,7 +46,7 @@ set "FILE_DESC=Speakalive text-to-speech"
 set "COMPANY=Seediffusion"
 set "COPYRIGHT=
 set "INTERNAL_NAME=cdfn.Speakalive"
-set "ORIG_FILENAME=Speakalive.exe"
+set "ORIG_FILENAME=speakalive.exe"
 set "COMMENTS=A revival of Speakonia."
 set "VER_STR=%VER_MAJOR%.%VER_MINOR%.%VER_PATCH%.%VER_BUILD%"
 
@@ -112,7 +112,7 @@ rc /nologo /fo speakalive.res "%SRC%\speakalive.rc" || goto :fail
 echo Linking...
 link /nologo /NODEFAULTLIB /ENTRY:WinMainCRTStartup ^
      /SUBSYSTEM:%SUBSYS% /MACHINE:X86 /MANIFEST:NO ^
-     /OUT:Speakalive.exe ^
+     /OUT:speakalive.exe ^
      nocrt.obj util.obj engine.obj audiofile.obj sapi5.obj sapi4.obj ^
      onecore.obj webread.obj main.obj speakalive.res ^
      kernel32.lib user32.lib gdi32.lib comctl32.lib comdlg32.lib ^
@@ -120,10 +120,10 @@ link /nologo /NODEFAULTLIB /ENTRY:WinMainCRTStartup ^
      wininet.lib shell32.lib sapi.lib uuid.lib || goto :fail
 
 echo Patching PE header for %TARGETOS% (subsystem %PE_MAJOR%.%PE_MINOR%)...
-powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0tools\patch_pe.ps1" -Path "%OUT%\Speakalive.exe" -Major %PE_MAJOR% -Minor %PE_MINOR% || goto :fail
+powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0tools\patch_pe.ps1" -Path "%OUT%\speakalive.exe" -Major %PE_MAJOR% -Minor %PE_MINOR% || goto :fail
 
 echo.
-echo BUILD OK (%TARGETOS%) -^> %OUT%\Speakalive.exe
+echo BUILD OK (%TARGETOS%) -^> %OUT%\speakalive.exe
 popd
 endlocal
 exit /b 0

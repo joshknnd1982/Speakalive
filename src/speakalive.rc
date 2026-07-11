@@ -69,6 +69,9 @@ BEGIN
         MENUITEM "Play/&Pause\tF6",                IDM_PAUSE
         MENUITEM "S&top\tF7",                       IDM_STOP
         MENUITEM SEPARATOR
+        MENUITEM "Speak &Date",                    IDM_SPEAKDATE
+        MENUITEM "Speak Ti&me",                    IDM_SPEAKTIME
+        MENUITEM SEPARATOR
         MENUITEM "Ne&xt Engine\tCtrl+Tab",         IDM_NEXTENGINE
         MENUITEM "Pre&vious Engine\tCtrl+Shift+Tab", IDM_PREVENGINE
         MENUITEM "Re&name Voice...\tCtrl+R",       IDM_RENAMEVOICE
@@ -76,6 +79,7 @@ BEGIN
         MENUITEM "&Restore Voice Names...",        IDM_VOICEIMPORT
         MENUITEM SEPARATOR
         MENUITEM "Speak as &XML / SSML",           IDM_XML
+        MENUITEM "Speak &Copied Text",             IDM_SPEAKCLIP
         MENUITEM "&Available Tags...",             IDM_TAGS
         MENUITEM "&Highlight Spoken Word",         IDM_HIGHLIGHT
         MENUITEM "R&eset Sliders",                 IDM_RESET
