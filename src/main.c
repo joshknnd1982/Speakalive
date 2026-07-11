@@ -1552,6 +1552,12 @@ static void Layout(int cw, int ch)
 static LRESULT CALLBACK EditProc(HWND h, UINT m, WPARAM w, LPARAM l)
 {
     switch (m) {
+    case WM_GETDLGCODE:
+        /* Drop DLGC_HASSETSEL so tabbing (or an Alt+letter mnemonic) back into
+         * the box does not select the whole text - otherwise the next keystroke
+         * would replace all of it and wipe the user's work.  Focus returns with
+         * the previous caret/selection instead. */
+        return CallWindowProcA(g_editOldProc, h, m, w, l) & ~DLGC_HASSETSEL;
     case WM_KEYDOWN:
         if (w == VK_TAB) {
             BOOL prev = (GetKeyState(VK_SHIFT) & 0x8000) != 0;
