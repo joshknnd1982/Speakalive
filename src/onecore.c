@@ -207,10 +207,15 @@ static char *BuildSsml(OneCore *oc, const char *text, BOOL asXml)
     body = asXml ? StrDupA(text) : XmlEscapeA(text);
     if (!body) return NULL;
 
-    ratePct = 100 + oc->rate * 10;
-    if (ratePct < 20) ratePct = 20;
+    /* OneCore reads a bare percentage on <prosody rate> as a RELATIVE change,
+     * not as an SSML 1.1 multiplier: rate='100%' means +100%, i.e. twice the
+     * default speed.  Emit a signed relative percentage so slider 0 really is
+     * the voice's default rate.  -10 -> -50% (half speed), +10 -> +200%
+     * (triple), which brackets the engine's usable 0.5x..3x range. */
+    ratePct = oc->rate >= 0 ? oc->rate * 20 : oc->rate * 5;
     pitchPct = oc->pitch * 5;
-    IntToStr(ratePct, rbuf, sizeof(rbuf));
+    if (ratePct >= 0) { rbuf[0] = '+'; IntToStr(ratePct, rbuf + 1, sizeof(rbuf) - 1); }
+    else IntToStr(ratePct, rbuf, sizeof(rbuf));
     if (pitchPct >= 0) { pbuf[0] = '+'; IntToStr(pitchPct, pbuf + 1, sizeof(pbuf) - 1); }
     else IntToStr(pitchPct, pbuf, sizeof(pbuf));
 
