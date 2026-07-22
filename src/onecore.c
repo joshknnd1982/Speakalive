@@ -413,6 +413,7 @@ void OneCore_DoPlay(char *tmp, long gen)
     DWORD        pcmLen = 0;
     WAVEFORMATEX fmt;
     HANDLE       th;
+    DWORD        tid;
 
     if (!tmp) return;
     if (oc->playGen != gen) { DeleteFileA(tmp); Mem_Free(tmp); return; }  /* superseded */
@@ -451,17 +452,21 @@ void OneCore_DoPlay(char *tmp, long gen)
         if (oc->notify) PostMessageA(oc->notify, WM_SA_DONE, 0, 0);
         return;
     }
-    th = CreateThread(NULL, 0, PollThread, (LPVOID)(INT_PTR)gen, 0, NULL);
+    th = CreateThread(NULL, 0, PollThread, (LPVOID)(INT_PTR)gen, 0, &tid);
     if (th) CloseHandle(th);
 }
 
 static BOOL EnsureWorker(OneCore *oc)
 {
+    DWORD tid;
+
     if (oc->workerReady) return TRUE;
     InitializeCriticalSection(&oc->reqCs);
     oc->reqEvent = CreateEventA(NULL, FALSE, FALSE, NULL);   /* auto-reset */
     if (!oc->reqEvent) { DeleteCriticalSection(&oc->reqCs); return FALSE; }
-    oc->worker = CreateThread(NULL, 0, SpeakWorker, oc, 0, NULL);
+    /* lpThreadId must not be NULL - see the note in bestspeech.c's
+     * EnsureWorker.  Harmless here (OneCore is Windows 10+) but kept correct. */
+    oc->worker = CreateThread(NULL, 0, SpeakWorker, oc, 0, &tid);
     if (!oc->worker) {
         CloseHandle(oc->reqEvent); oc->reqEvent = NULL;
         DeleteCriticalSection(&oc->reqCs);

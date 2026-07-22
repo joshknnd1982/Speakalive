@@ -11,12 +11,12 @@ static UINT g_audioDev = AUDIO_DEV_DEFAULT;
 UINT Audio_DeviceId(void)      { return g_audioDev; }
 void Audio_SetDeviceId(UINT id){ g_audioDev = id; }
 
-static SpeechEngine *g_list[4];
+static SpeechEngine *g_list[5];
 static int           g_count;
 
 int Engines_Init(void)
 {
-    SpeechEngine *cands[3];
+    SpeechEngine *cands[4];
     int n = 0, i;
 
     g_count = 0;
@@ -25,6 +25,7 @@ int Engines_Init(void)
     cands[n++] = Sapi4_Get();
     cands[n++] = Sapi5_Get();
     cands[n++] = OneCore_Get();
+    cands[n++] = Bestspeech_Get();
 
     for (i = 0; i < n; i++) {
         if (g_count >= (int)(sizeof(g_list) / sizeof(g_list[0]))) break;

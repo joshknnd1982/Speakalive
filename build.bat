@@ -36,11 +36,11 @@ rem  Properties -> Details (version, description, copyright, and so on).
 rem  Avoid the characters & < > | ^ in the text values.
 rem ===================================================================
 set VER_MAJOR=2002
-set VER_MINOR=2
-set VER_PATCH=2
+set VER_MINOR=3
+set VER_PATCH=0
 set VER_BUILD=0
 rem Version string shown in Help -> About Speakalive (edit freely).
-set "VERSION=2002.2.2"
+set "VERSION=2002.3.0"
 set "PRODUCT_NAME=Speakalive"
 set "FILE_DESC=Speakalive text-to-speech"
 set "COMPANY=Seediffusion"
@@ -103,6 +103,7 @@ cl %CFLAGS% /O1 "%SRC%\audiofile.c"  || goto :fail
 cl %CFLAGS% /O1 "%SRC%\sapi5.c"      || goto :fail
 cl %CFLAGS% /O1 /I"%SAPI4INC%" "%SRC%\sapi4.c"  || goto :fail
 cl %CFLAGS% /O1 "%SRC%\onecore.c"    || goto :fail
+cl %CFLAGS% /O1 "%SRC%\bestspeech.c" || goto :fail
 cl %CFLAGS% /O1 "%SRC%\webread.c"    || goto :fail
 cl %CFLAGS% /O1 "%SRC%\main.c"       || goto :fail
 
@@ -114,7 +115,7 @@ link /nologo /NODEFAULTLIB /ENTRY:WinMainCRTStartup ^
      /SUBSYSTEM:%SUBSYS% /MACHINE:X86 /MANIFEST:NO ^
      /OUT:speakalive.exe ^
      nocrt.obj util.obj engine.obj audiofile.obj sapi5.obj sapi4.obj ^
-     onecore.obj webread.obj main.obj speakalive.res ^
+     onecore.obj bestspeech.obj webread.obj main.obj speakalive.res ^
      kernel32.lib user32.lib gdi32.lib comctl32.lib comdlg32.lib ^
      ole32.lib oleaut32.lib advapi32.lib winmm.lib msacm32.lib ^
      wininet.lib shell32.lib sapi.lib uuid.lib || goto :fail

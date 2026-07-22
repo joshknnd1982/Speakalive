@@ -470,12 +470,15 @@ static void DoSpeak(void)
          * announced message.  Only blame the markup when the text actually has
          * some (it already passed the syntax check above); a plain passage that
          * fails is a content/voice problem even with XML/SSML mode on. */
+        /* Prefer the engine's own reason when it has one: a back-end that
+         * failed to start at all should say so rather than blame the text. */
+        const char *why = g_engine->LastError ? g_engine->LastError(g_engine) : NULL;
         SetStatus("Speech failed");
-        MessageBoxA(g_main, (g_xmlMode && TextHasMarkup(text))
+        MessageBoxA(g_main, why ? why : ((g_xmlMode && TextHasMarkup(text))
             ? "The text could not be spoken. The markup is well-formed, but a tag "
               "or value may not be supported by the selected voice."
             : "The text could not be spoken. The selected voice was unable to "
-              "handle this text.",
+              "handle this text."),
             "Speakalive", MB_OK | MB_ICONWARNING);
     }
     Mem_Free(text);
@@ -1147,6 +1150,23 @@ static const TagInfo g_tagsOnecore[] = {
     { "<s>text</s>",                "Mark a sentence." },
 };
 
+/* BestSpeech uses its own inline command codes.  With the markup box ticked
+ * the text is handed to the engine untouched, so these override the settings
+ * the sliders and the voice list would otherwise apply. */
+static const TagInfo g_tagsBestspeech[] = {
+    { "~r0]",       "Set the speed, from 200 (slowest) to -90 (fastest).  Lower is faster." },
+    { "~f80]",      "Set the pitch, from 43 (lowest) to 413 (highest)." },
+    { "~g0]",       "Set the volume in decibels, from -68 (silent) to 12 (loudest)." },
+    { "~u0]",       "Set the volume of unvoiced sounds, in decibels." },
+    { "~h0]",       "Set the amount of inflection, from -150 to 150." },
+    { "~v1]",       "Set the head size, from 1 to 6." },
+    { "~e3]",       "Set the excitation, from 1 to 7." },
+    { "~n1,1]",     "Speak one letter at a time; ~n1,0] returns to normal." },
+    { "~n10,0]",    "Expand abbreviations; ~n10,1] turns expansion off." },
+    { "~~1,0]",     "Predict phrasing; ~~1,1] turns prediction off." },
+    { "~|",         "Flush the phrase buffer and speak what has been buffered." },
+};
+
 typedef struct { const TagInfo *tags; int count; const char *title; } TagsCtx;
 
 /* Put a string on the clipboard as plain text. */
@@ -1332,6 +1352,8 @@ static void DoShowTags(void)
         ctx.tags = g_tagsSapi4; ctx.count = (int)(sizeof(g_tagsSapi4) / sizeof(g_tagsSapi4[0]));
     } else if (lstrcmpA(g_engine->id, "onecore") == 0) {
         ctx.tags = g_tagsOnecore; ctx.count = (int)(sizeof(g_tagsOnecore) / sizeof(g_tagsOnecore[0]));
+    } else if (lstrcmpA(g_engine->id, "bestspeech") == 0) {
+        ctx.tags = g_tagsBestspeech; ctx.count = (int)(sizeof(g_tagsBestspeech) / sizeof(g_tagsBestspeech[0]));
     } else {   /* SAPI 5 (and any future XML engine) */
         ctx.tags = g_tagsSapi5; ctx.count = (int)(sizeof(g_tagsSapi5) / sizeof(g_tagsSapi5[0]));
     }
@@ -1428,7 +1450,8 @@ static INT_PTR CALLBACK ProgressDlgProc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp
         if (lstrcmpA(req->engine->id, "sapi4") == 0) {
             PostMessageA(dlg, WM_SA_DORENDER, 0, 0);
         } else {
-            HANDLE th = CreateThread(NULL, 0, SaveThreadProc, req, 0, NULL);
+            DWORD  tid;   /* not NULL: 9x fails CreateThread without it */
+            HANDLE th = CreateThread(NULL, 0, SaveThreadProc, req, 0, &tid);
             if (th) CloseHandle(th);
             else    PostMessageA(dlg, WM_SA_DORENDER, 0, 0);
         }
@@ -1583,22 +1606,26 @@ static void DoWebPage(void)
     {
         WebReq *req = (WebReq *)Mem_Alloc(sizeof(WebReq));
         HANDLE  th;
+        DWORD   tid;
         if (!req) { Mem_Free(full); return; }
         req->url = full;
         req->gen = ++g_webGen;
         g_webBusy = TRUE;
         SetStatus("Loading web page...");
-        th = CreateThread(NULL, 0, WebThread, req, 0, NULL);
+        th = CreateThread(NULL, 0, WebThread, req, 0, &tid);
         if (th) {
             CloseHandle(th);
             /* Watchdog: if the fetch thread ever wedges in WinINet, give up and
              * report it after WEB_MS rather than leaving the load spinning. */
             SetTimer(g_main, TIMER_WEB, WEB_MS, NULL);
         } else {
-            /* CreateThread fails in the no-CRT build on Windows 9x, so fetch
-             * inline on this thread instead (mirrors the Save-to-Audio fallback).
-             * The window is busy for the fetch, but web reading then works; the
-             * result is shown through the normal WM_SA_WEBDONE path. */
+            /* Kept as a fallback for a genuinely failed CreateThread (a loaded
+             * 9x box can simply be out of resources): fetch inline on this
+             * thread instead, mirroring the Save-to-Audio fallback.  The window
+             * is busy for the fetch, but web reading still works; the result
+             * goes through the normal WM_SA_WEBDONE path.
+             * This used to fire on every 9x fetch because lpThreadId was NULL,
+             * which 9x rejects - that is fixed above, so it is now rare. */
             long  gen = req->gen;
             char *text;
             Mem_Free(req);
@@ -2560,6 +2587,9 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
         return 0;
     case WM_SA_OCPLAY:
         OneCore_DoPlay((char *)wp, (long)lp);
+        return 0;
+    case WM_SA_BSTPLAY:
+        Bestspeech_DoPlay((void *)wp, (long)lp);
         return 0;
     case WM_SA_S4NEXT:               /* SAPI 4 finished a chunk - feed the next */
         Sapi4_SpeakNextChunk((long)wp);

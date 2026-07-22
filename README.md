@@ -13,7 +13,7 @@ Speakalive is a retro style program through and through. To show commitment to t
 
 ## Speakalive features
 
-Speakalive speaks your text through whichever speech engines are installed on your computer: SAPI 4, SAPI 5, and the modern Windows OneCore voices on Windows 10 and 11. Each engine gets its own tab, and only the engines you actually have are shown, so the program automatically fits the machine it is running on. You can choose any installed voice, give it a short friendly name of your own, adjust the speaking rate and pitch (and the volume on SAPI 5), and start, pause, and stop the speech with single keypresses. You can save what you hear to a WAV or MP3 file in mono or stereo, and save the text you have written to a plain text file. It can speak the current date and time on demand, and read text aloud as soon as you copy it anywhere in Windows. Speakalive understands SAPI 4 control tags and SAPI 5 XML / SSML markup, so you can fine-tune pronunciation, emphasis, and timing right inside your text. A dark mode follows your Windows theme on Windows 10 and 11 and can be switched on by hand on older systems.
+Speakalive speaks your text through whichever speech engines are installed on your computer: SAPI 4, SAPI 5, the modern Windows OneCore voices on Windows 10 and 11, and the vintage BestSpeech / Keynote Gold synthesiser. Each engine gets its own tab, and only the engines you actually have are shown, so the program automatically fits the machine it is running on. You can choose any installed voice, give it a short friendly name of your own, adjust the speaking rate and pitch (and the volume on SAPI 5 and BestSpeech), and start, pause, and stop the speech with single keypresses. You can save what you hear to a WAV or MP3 file in mono or stereo, and save the text you have written to a plain text file. It can speak the current date and time on demand, and read text aloud as soon as you copy it anywhere in Windows. Speakalive understands SAPI 4 control tags and SAPI 5 XML / SSML markup, so you can fine-tune pronunciation, emphasis, and timing right inside your text. A dark mode follows your Windows theme on Windows 10 and 11 and can be switched on by hand on older systems.
 
 ## Speakalive setup
 
@@ -87,19 +87,36 @@ Speakalive is a single, portable  executable file with no dependencies beyond th
 
 Only one copy of Speakalive runs at a time. If it is already open and you launch it again, the running window is brought to the front instead of a second copy starting, so you never end up with 5 or 6 Speakkalive instances cluttering up your OS.
 
-* On Windows 10 and 11, you get all three engines: SAPI 4 (if installed), SAPI 5, and OneCore.
-* On Windows 8.1 down to Windows XP, you get SAPI 4 (if installed) and SAPI 5.
-* On Windows 2000, you get SAPI 4, plus SAPI 5 if you install the SAPI 5.1 redistributable.
-* On Windows Me down to 95, Install the [SAPI 4 runtime](https://datajake.braillescreen.net/TTS/SAPI/Microsoft/Tools/spchapi.exe) and the [Classic Microsoft TTS voice package](https://datajake.braillescreen.net/TTS/SAPI/Microsoft/Voices/msttsl.exe) to get SAPI 4 working.
+* On Windows 10 and 11, you get all four engines: SAPI 4 (if installed), SAPI 5, OneCore, and BestSpeech (if installed).
+* On Windows 8.1 down to Windows XP, you get SAPI 4 (if installed), SAPI 5, and BestSpeech (if installed).
+* On Windows 2000, you get SAPI 4, plus SAPI 5 if you install the SAPI 5.1 redistributable, plus BestSpeech (if installed).
+* On Windows Me down to 95, Install the [SAPI 4 runtime](https://datajake.braillescreen.net/TTS/SAPI/Microsoft/Tools/spchapi.exe) and the [Classic Microsoft TTS voice package](https://datajake.braillescreen.net/TTS/SAPI/Microsoft/Voices/msttsl.exe) to get SAPI 4 working. BestSpeech works here too.
+
+BestSpeech is the only engine that works identically on every one of those systems, because it is a single self-contained DLL from 1995 that Speakalive drives directly. See [Using BestSpeech voices](#using-bestspeech-voices) below.
 
 ## Choosing a speech engine and voice
 
-When Speakalive opens, the engines available on your computer are shown as tabs across the top, E.G. SAPI 4, SAPI 5, and OneCore. SAPI 5 is selected by default when it is present.
+When Speakalive opens, the engines available on your computer are shown as tabs across the top, E.G. SAPI 4, SAPI 5, OneCore, and BestSpeech. SAPI 5 is selected by default when it is present.
 
 1. Move to the tab row and use the Left and Right arrow keys to choose an engine, or press Control + Tab and Control + Shift + Tab to step to the next or previous engine from anywhere in the window.
 2. Tab to the Voice list and use the arrow keys to choose one of that engine's installed voices.
 
-The voice list, the sliders, and the available features update to match the engine you choose. Volume, for example, is offered only on SAPI 5.
+The voice list, the sliders, and the available features update to match the engine you choose. Volume, for example, is offered on SAPI 5 and BestSpeech but not on SAPI 4 or OneCore.
+
+## Using BestSpeech voices
+
+BestSpeech, also known as Keynote Gold, is a speech synthesiser from 1995 that many blind computer users grew up with. Speakalive can drive it directly, which brings its 14 voices (Fred, Sara, Hary, Wendy, Dexter, Alien, Kit, Bruno, Ghost, Peeper, Dracula, Granny, Martha, and Tim) to every version of Windows the program supports, from 95 through 11.
+
+The engine itself is not included with Speakalive, because it is not ours to give away. To enable the BestSpeech tab, obtain `b32_tts.dll` and either:
+
+* put it in the same folder as `speakalive.exe`, or
+* put it wherever you like and set the string value `BestSpeechPath` under `HKEY_CURRENT_USER\Software\Speakalive` to the folder containing it.
+
+Restart Speakalive and the BestSpeech tab appears. If the DLL is not found the tab is simply absent, exactly like an engine you have not installed.
+
+Rate, Pitch, and Volume all work. Each voice has its own natural pitch and the Pitch slider scales around it, so voice character is kept as you adjust. The rate range runs from roughly a third of normal speed up to nearly three times.
+
+BestSpeech produces 11 kHz mono audio, which is part of its charm. Saving to WAV or MP3 works exactly as it does for the other engines.
 
 ## Renaming voices
 
@@ -147,7 +164,7 @@ By default Speakalive speaks through whatever Windows is using as its main outpu
 
 Choose Speech then Audio Output Device to open a submenu listing Default (system's choice) followed by every output device on your computer. A bullet or tick marks the one in use. Arrow to the device you want and press Enter. Your choice is remembered between sessions and takes effect the next time you speak.
 
-The setting applies to all three engines, SAPI 4, SAPI 5, and OneCore. It is remembered by the device's name, so if you unplug the device and plug it back in, or move your settings to another PC, Speakalive finds it again; while a chosen device is absent, speech falls back to the default so you are never left with silence. The list refreshes each time you open it, so devices you plug in while Speakalive is running appear straight away.
+The setting applies to all four engines, SAPI 4, SAPI 5, OneCore, and BestSpeech. It is remembered by the device's name, so if you unplug the device and plug it back in, or move your settings to another PC, Speakalive finds it again; while a chosen device is absent, speech falls back to the default so you are never left with silence. The list refreshes each time you open it, so devices you plug in while Speakalive is running appear straight away.
 
 ## Markup: control tags and XML
 
@@ -156,12 +173,13 @@ Speakalive can pass speech markup straight through to the engine so you can cont
 * SAPI 5 uses XML / SSML, E.G. `Hello <emph>there</emph>. <rate speed="-3"/>now a little slower.`
 * OneCore uses SSML, E.G. `<speak version='1.0' xml:lang='en-US'><prosody rate='slow'>Hello</prosody></speak>`
 * SAPI 4 uses its own control tags, E.G. `\Spd=120\ Hello \Pit=80\ now lower.` SAPI 4 control tags are always honoured.
+* BestSpeech uses its own inline command codes, E.G. `~f200]Hello ~f60]now much lower.` Codes you write override the sliders, because they are applied after them. With Speak as XML / SSML turned off, a `~` in your text is treated as ordinary punctuation so it cannot be mistaken for a command.
 
 When Speak as XML / SSML is on, Speakalive checks your markup before it speaks and, if something is wrong, tells you exactly what: an unclosed tag, a missing or extra quote mark, mismatched tags, or a `<` where a `>` was meant. You get a clear message naming the problem tag instead of a passage that silently refuses to speak.
 
 With Speak as XML / SSML turned off, your text is read out exactly as written and any special characters are spoken literally.
 
-You do not have to memorise the tags. Choose Speech then Available Tags to open a list of the tags the engine you are currently using understands, each with a short description of what it does. Move through the list with the arrow keys and press Control + C to copy the selected tag to the clipboard, then paste it into your text and fill in your own values. The list changes to match the engine, so it shows SAPI 4 control tags, SAPI 5 XML tags, or OneCore SSML as appropriate.
+You do not have to memorise the tags. Choose Speech then Available Tags to open a list of the tags the engine you are currently using understands, each with a short description of what it does. Move through the list with the arrow keys and press Control + C to copy the selected tag to the clipboard, then paste it into your text and fill in your own values. The list changes to match the engine, so it shows SAPI 4 control tags, SAPI 5 XML tags, OneCore SSML, or BestSpeech command codes as appropriate.
 
 ## Saving audio
 

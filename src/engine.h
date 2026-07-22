@@ -63,12 +63,20 @@ struct SpeechEngine {
                        const char *path, int fmt, int channels);
 
     void *priv;            /* back-end private state */
+
+    /* Optional.  Returns a specific reason the last Speak/SaveToFile call
+     * failed, for back-ends that can tell causes apart; the UI shows it in
+     * place of its generic "voice could not handle this text" message.  Left
+     * NULL by engines that have nothing more useful to say, and may return
+     * NULL for a failure it cannot attribute. */
+    const char *(*LastError)(SpeechEngine *e);
 };
 
 /* Back-end factories - each returns a pointer to a static SpeechEngine. */
 SpeechEngine *Sapi5_Get(void);
 SpeechEngine *Sapi4_Get(void);
 SpeechEngine *OneCore_Get(void);
+SpeechEngine *Bestspeech_Get(void);
 
 /* Engine manager (engine.c). */
 int           Engines_Init(void);                 /* returns count detected   */
@@ -111,5 +119,10 @@ void OneCore_DoPlay(char *path, long gen);
  * long utterance is fed on the UI thread; wParam is the speak generation. */
 #define WM_SA_S4NEXT      (WM_APP + 202)
 void Sapi4_SpeakNextChunk(long gen);
+
+/* BestSpeech's worker posts this when raw PCM is ready to play; wParam is a
+ * heap request block (UI takes ownership), lParam is the speak generation. */
+#define WM_SA_BSTPLAY     (WM_APP + 203)
+void Bestspeech_DoPlay(void *req, long gen);
 
 #endif /* SPEAKALIVE_ENGINE_H */
