@@ -23,7 +23,7 @@ Speakalive speaks your text through whichever speech engines are installed on yo
 
 * Visual Studio 2022, [downloadable here](https://aka.ms/vs/17/release/vs_community.exe), with the desktop development with C++ toolset. Though Speakalive is written in C, the desktop development with C++ toolset includes libraries and SDK's that also allow C programs to compile.
 * The SAPI 4 SDK, [downloadable here](https://datajake.braillescreen.net/TTS/SAPI/Microsoft/SDKs/SAPI4SDK.exe).
-
+* This is optional, but if you want BestSpeech support, you can [download the b32_tts library](https://seedy.cc/speakalive/b32_tts.dll).
 #### Building the binary
 
 1. Press Windows + R, type cmd and press Enter.
@@ -39,9 +39,11 @@ Speakalive speaks your text through whichever speech engines are installed on yo
 
 Upon a successful build, you will find speakalive.exe inside the build folder. Don't worry about the .obj and .res files, the executable file is all you need.
 
+To get BestSpeech, navigate to where you downloaded the library, copy it and place it inside the build folder beside speakalive.exe.
+
 #### Targeting Windows 95, 98 or Me
 
-By default the build targets Windows 2000 and higher. To allow the program to run on Windows 9x, run:
+By default, the build targets Windows 2000 and higher. To allow the program to run on Windows 9x, run:
 
 ```
 build.bat win9x
@@ -83,16 +85,16 @@ To run on Windows 2000 and lower, the build does not link the Visual C++ runtime
 
 ### Compiled
 
-Speakalive is a single, portable  executable file with no dependencies beyond the operating system itself, not even the Visual C++ runtime is required. Simply [download the latest release binary](https://github.com/seedy60/Speakalive/releases/latest/download/speakalive.exe), put it wherever you like, and run it. There is nothing to install. The same file runs on Windows 95, NT 4.0, 98, 2000, Me, XP, Vista, 7, 8, 8.1, 10, and 11.
+Speakalive is a single, portable  executable file with no dependencies beyond the operating system itself and the 1995 BestSpeech Windows library, not even the Visual C++ runtime is required. Simply [download the latest release binary](https://github.com/seedy60/Speakalive/releases/latest/download/speakalive.zip), put it wherever you like, and run it. There is nothing to install. The same file runs on Windows 95, NT 4.0, 98, 2000, Me, XP, Vista, 7, 8, 8.1, 10, and 11.
 
 Only one copy of Speakalive runs at a time. If it is already open and you launch it again, the running window is brought to the front instead of a second copy starting, so you never end up with 5 or 6 Speakkalive instances cluttering up your OS.
 
-* On Windows 10 and 11, you get all four engines: SAPI 4 (if installed), SAPI 5, OneCore, and BestSpeech (if installed).
-* On Windows 8.1 down to Windows XP, you get SAPI 4 (if installed), SAPI 5, and BestSpeech (if installed).
-* On Windows 2000, you get SAPI 4, plus SAPI 5 if you install the SAPI 5.1 redistributable, plus BestSpeech (if installed).
+* On Windows 10 and 11, you get all four engines: SAPI 4 (if installed), SAPI 5, OneCore, and BestSpeech.
+* On Windows 8.1 down to Windows XP, you get SAPI 4 (if installed), SAPI 5, and BestSpeech
+* On Windows 2000, you get SAPI 4, plus SAPI 5 if you install the SAPI 5.1 redistributable, plus BestSpeech.
 * On Windows Me down to 95, Install the [SAPI 4 runtime](https://datajake.braillescreen.net/TTS/SAPI/Microsoft/Tools/spchapi.exe) and the [Classic Microsoft TTS voice package](https://datajake.braillescreen.net/TTS/SAPI/Microsoft/Voices/msttsl.exe) to get SAPI 4 working. BestSpeech works here too.
 
-BestSpeech is the only engine that works identically on every one of those systems, because it is a single self-contained DLL from 1995 that Speakalive drives directly. See [Using BestSpeech voices](#using-bestspeech-voices) below.
+BestSpeech is the only engine that works identically on every one of these systems, because it is a single self-contained 32-bit library from 1995 that Speakalive uses directly. See [Using BestSpeech voices](#using-bestspeech-voices) below.
 
 ## Choosing a speech engine and voice
 
@@ -103,20 +105,15 @@ When Speakalive opens, the engines available on your computer are shown as tabs 
 
 The voice list, the sliders, and the available features update to match the engine you choose. Volume, for example, is offered on SAPI 5 and BestSpeech but not on SAPI 4 or OneCore.
 
-## Using BestSpeech voices
+## The BestSpeech synthesizer ever!
 
-BestSpeech, also known as Keynote Gold, is a speech synthesiser from 1995 that many blind computer users grew up with. Speakalive can drive it directly, which brings its 14 voices (Fred, Sara, Hary, Wendy, Dexter, Alien, Kit, Bruno, Ghost, Peeper, Dracula, Granny, Martha, and Tim) to every version of Windows the program supports, from 95 through 11.
+BestSpeech, also known as Keynote Gold, is a speech synthesizer that has been around since the backside of the 1980's. It has been used in many products, such as the BrailleNote devices from Humanware, the Franklin Language Master LM-4000 talking dictionary, fax machines, and even a battery-powered speech synthesizer box. Speakalive can drive it directly, which brings its 14 voices, Fred, Sara, Hary, Wendy, Dexter, Alien, Kit, Bruno, Ghost, Peeper, Dracula, Granny, Martha, and Tim, to every version of Windows the program supports, from 95 through 11.
 
-The engine itself is not included with Speakalive, because it is not ours to give away. To enable the BestSpeech tab, obtain `b32_tts.dll` and either:
-
-* put it in the same folder as `speakalive.exe`, or
-* put it wherever you like and set the string value `BestSpeechPath` under `HKEY_CURRENT_USER\Software\Speakalive` to the folder containing it.
-
-Restart Speakalive and the BestSpeech tab appears. If the DLL is not found the tab is simply absent, exactly like an engine you have not installed.
-
-Rate, Pitch, and Volume all work. Each voice has its own natural pitch and the Pitch slider scales around it, so voice character is kept as you adjust. The rate range runs from roughly a third of normal speed up to nearly three times.
+If the BestSpeech DLL is not found, the tab is simply absent, exactly like an engine you have not installed.
 
 BestSpeech produces 11 kHz mono audio, which is part of its charm. Saving to WAV or MP3 works exactly as it does for the other engines.
+
+The inclusion of BestSpeech would not be possible without the hard work of [Rommix0](https://github.com/rommix0) who found a way to make  this timeless classic run on modern Windows without usage limits and [Sam Tupy's BestSpeech waveOut wrapper](https://github.com/samtupy/b32tts_wrapper/).
 
 ## Renaming voices
 
