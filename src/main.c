@@ -271,12 +271,27 @@ static void SelectVoiceByEngineIndex(int idx)
 
 /* ---- engine switching ------------------------------------------------ */
 
+/* Last chosen voice per engine tab (as the engine's own voice index), so
+ * switching away and back does not lose the selection.  -1 = never chosen,
+ * in which case PopulateVoices' default of the first item stands. */
+#define MAX_ENGINES 8
+static int g_lastVoice[MAX_ENGINES] = { -1, -1, -1, -1, -1, -1, -1, -1 };
+
 static void SwitchEngine(int index)
 {
     SpeechEngine *e;
     if (g_saving) return;          /* don't tear down the engine mid-render */
     e = Engines_Get(index);
     if (!e) return;
+
+    /* Remember the outgoing engine's voice before the combo is repopulated;
+     * it still shows that engine's list at this point. */
+    if (g_engineIndex >= 0 && g_engineIndex < MAX_ENGINES) {
+        int sel = (int)SendMessageA(g_voice, CB_GETCURSEL, 0, 0);
+        if (sel >= 0)
+            g_lastVoice[g_engineIndex] =
+                (int)SendMessageA(g_voice, CB_GETITEMDATA, sel, 0);
+    }
 
     /* Stop whatever the previous engine was doing. */
     if (g_engine && g_engine->Stop) g_engine->Stop(g_engine);
@@ -293,6 +308,8 @@ static void SwitchEngine(int index)
     g_engineIndex = index;
 
     PopulateVoices();
+    if (index < MAX_ENGINES && g_lastVoice[index] >= 0)
+        SelectVoiceByEngineIndex(g_lastVoice[index]);
     ApplyAllSliders();
 
     /* Volume only applies to engines that support it (SAPI 5). */

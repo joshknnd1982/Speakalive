@@ -37,10 +37,10 @@ rem  Avoid the characters & < > | ^ in the text values.
 rem ===================================================================
 set VER_MAJOR=2002
 set VER_MINOR=3
-set VER_PATCH=0
+set VER_PATCH=1
 set VER_BUILD=0
 rem Version string shown in Help -> About Speakalive (edit freely).
-set "VERSION=2002.3.0"
+set "VERSION=2002.3.1"
 set "PRODUCT_NAME=Speakalive"
 set "FILE_DESC=Speakalive text-to-speech"
 set "COMPANY=Seediffusion"
