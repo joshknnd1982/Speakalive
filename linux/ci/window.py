@@ -93,6 +93,23 @@ class Window:
         ok = desk.wait(lambda: desk.active_title() == desk.TITLE and len(atspi.windows(self.app)) == 1, seconds)
         return bool(ok and desk.wait(lambda: atspi.focused(self.top()), 3))
 
+    def front(self) -> tuple:
+        """For a report: what is in front, what has the focus, and what stands there."""
+        out = []
+        for x in atspi.windows(self.app):
+            c = atspi.focused(x)
+            out.append((atspi.role(x), atspi._safe(x.get_name), "focus: %s %s" % (atspi.role(c), atspi.name(c)) if c else "no focus",
+                        [(atspi.name(y), atspi.text(y) if atspi.role(y) == "text" else atspi._safe(y.get_name)) for y in atspi.walk(x) if atspi.role(y) in ("text", "combo box", "label")][:8]
+                        if atspi._safe(x.get_name) != desk.TITLE or atspi.role(x) != "frame" else self.status()))
+        return desk.active_title(), out
+
+    def home(self) -> None:
+        """Closes what is still open after something went wrong."""
+        for _ in range(4):
+            if len(atspi.windows(self.app)) > 1:
+                desk.key("Escape")
+                time.sleep(0.4)
+
     def in_text(self) -> bool:
         return bool(desk.wait(lambda: atspi.has(self.text_box(), S.FOCUSED), 3))
 

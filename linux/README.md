@@ -55,13 +55,13 @@ The menu File opens a web page, Control + W, and saves the text, Control + S.
 
 Control + Shift + S saves your speech as a WAV or an MP3 file. Type a name that ends with .wav or .mp3, or choose the type in the list, Alt + T. "Save Audio in Stereo" in the menu File makes files for two loudspeakers. MP3 needs nothing else here: LAME comes with the program.
 
-Some engines do not hand their sound over to other programs. DECtalk as Sona Linux has it is one, and so is every engine that Speech Dispatcher runs through its "generic" module. They can be heard, but not saved, and Speakalive tells you so.
+Some engines play their sound themselves and do not hand it over to other programs. RHVoice is one, and so is every engine that Speech Dispatcher runs through its "generic" module. They can be heard, but not saved, and Speakalive tells you so. OpenEVV, eSpeak NG and BestSpeech can be saved.
 
 ## What is different from Windows
 
 - The engines are those of Speech Dispatcher, not SAPI 4, SAPI 5 and OneCore. Volume works with all engines that have a volume.
 - To open the menu Speech, press F10 and then S. For the menu View, press F10 and then V. Alt + S goes to the text box, and Alt + V to the voices.
-- An engine that does not hand over its sound cannot stop in the middle of a sentence and go on there. After a pause, it begins that sentence again.
+- An engine that does not hand over its sound, such as RHVoice, cannot stop in the middle of a sentence and go on there. After a pause, it begins that sentence again.
 - If your text holds codes of the engine's own, the words are not highlighted.
 - A code of an engine's own lasts to the end of its sentence with most engines. A tag, such as prosody, lasts to its end tag.
 - An engine you have set up so that it never obeys codes stays so.

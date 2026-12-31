@@ -171,7 +171,9 @@ def with_server(server: str) -> None:
         between = reference[before + size:after]
         lost = sum(abs(between[n:n + ear.PART].astype(int)).max() > 600 for n in range(0, len(between), ear.PART)) / 100
         twice = max(0, (before + size - after) / ear.RATE)
-        check("where it stopped: nothing is lost and nothing comes twice", min(like1, like2) > 0.7 and lost < 0.05 and twice < 0.05,
+        own = name == "rhvoice"                            # it plays its sound itself, and can only begin its sentence again
+        check("it begins that sentence again" if own else "where it stopped: nothing is lost and nothing comes twice",
+              min(like1, like2) > 0.5 and lost < 0.05 and (twice < 0.05 or own and twice < 0.5),        # eSpeak is never twice exactly the same
               "it stopped at %.2f s and went on at %.2f s, as like as %.2f and %.2f; whole %.2f s, the second part %.2f s" %
               ((before + size) / ear.RATE, after / ear.RATE, like1, like2, whole, (rest[-1] - rest[0]) / 100 if rest else 0))
         joined = np.concatenate([ear.since(max(0, loud[0] - 20))[:(cut + 1 - loud[0] + 20) * ear.PART], ear.since(rest[0])[:(rest[-1] - rest[0] + 20) * ear.PART]]) if rest else np.zeros(1)
@@ -208,6 +210,16 @@ def files(p, w, name) -> None:
         w.back()
         return path if done else None
 
+    if name == "rhvoice":
+        key("ctrl+shift+s")
+        w.dialog("Save spoken audio")
+        desk.write(os.path.join(folder, "rhvoice.wav"))
+        key("Return")
+        words = w.message_words()
+        check("it says that this engine does not hand over its sound", "Saving to a file is not supported for this engine." in words and not os.path.exists(folder + "/rhvoice.wav"), words)
+        key("Return")
+        w.back()
+        return
     path = save(f"{name}.wav")
     if not check("a WAV file", path, w.status()):
         return

@@ -22,9 +22,11 @@ static GtkWidget *plain_label(const char *text)
     return label;
 }
 
+static GtkWidget *asking;        /* the window that a question belongs to, when it is not the one that holds the keyboard */
+
 int message(const char *title, GtkMessageType type, Ask ask, const char *text)
 {
-    GtkWidget *front = gtk_grab_get_current(), *top = front ? gtk_widget_get_toplevel(front) : NULL;      /* a question about a file belongs to that window */
+    GtkWidget *front = asking ? asking : gtk_grab_get_current(), *top = front ? gtk_widget_get_toplevel(front) : NULL;
     GtkWidget *d = gtk_message_dialog_new(GTK_WINDOW(GTK_IS_WINDOW(top) && gtk_widget_is_toplevel(top) && gtk_window_get_window_type(GTK_WINDOW(top)) == GTK_WINDOW_TOPLEVEL ? top : main_window), GTK_DIALOG_MODAL | GTK_DIALOG_DESTROY_WITH_PARENT, type, GTK_BUTTONS_NONE, "%s", text);
     int answer;
     gtk_window_set_title(GTK_WINDOW(d), title);
@@ -254,7 +256,9 @@ static char *save_window(const char *title, Kinds *k, const char *const *extensi
             path = longer;
         }
         g_free(base);
-        if (may_replace(path)) break;
+        asking = d;
+        if (may_replace(path)) { asking = NULL; break; }
+        asking = NULL;
         g_free(path);
     }
     if (path) remember_folder(path);
