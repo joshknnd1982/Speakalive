@@ -316,6 +316,10 @@ class Reader:
         fresh, self.seen = said[self.seen:], len(said)
         return fresh
 
+    def events_told(self, since: int = 0) -> list:
+        """Orca only: the lines of its log about what programs told it and what it made of it."""
+        return [line[:230] for line in read(self.log)[since:].splitlines() if re.search(r"object:|window:|focus|SPEECH|EVENT", line)]
+
     def after(self, act, seconds: float = 1.5) -> list[str]:
         """What it says because of this."""
         self.new()

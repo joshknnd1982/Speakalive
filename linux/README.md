@@ -8,7 +8,7 @@ Speakalive was written by Seedy (Seediffusion). This is a fork: the original pro
 
 ## Install it
 
-In Sona Linux, open Sona Manager, go to the programs, and look for Speakalive.
+In Sona Linux, open Sona Manager, go to the programs, and look for Speakalive. It is there as soon as the people of Sona have taken it into their list.
 
 On any computer with Nix you can try it without installing it. Download the source, open a terminal in its folder, and type this line:
 

@@ -207,6 +207,16 @@ static void kind_chosen(GtkComboBox *list, gpointer dialog)
     if (n >= 0) gtk_file_chooser_set_filter(GTK_FILE_CHOOSER(dialog), filter_for(k->kinds[n], k->patterns[n]));
 }
 
+/* When a name is right, GTK presses the usual button of the window, but if the
+ * focus is on a button that could be one itself, as the one inside a list is, it
+ * presses that: Alt+S would open the list of the kinds instead of saving. */
+static void not_the_usual(GtkWidget *w, gpointer unused)
+{
+    (void)unused;
+    if (GTK_IS_BUTTON(w)) gtk_widget_set_receives_default(w, FALSE);
+    else if (GTK_IS_CONTAINER(w)) gtk_container_forall(GTK_CONTAINER(w), not_the_usual, NULL);
+}
+
 static GtkWidget *add_kinds(GtkWidget *d, const char *label, Kinds *k)
 {
     GtkWidget *row = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 6), *list = gtk_combo_box_text_new();
@@ -218,6 +228,7 @@ static GtkWidget *add_kinds(GtkWidget *d, const char *label, Kinds *k)
     gtk_box_pack_start(GTK_BOX(row), label_for(label, list), FALSE, FALSE, 0);
     gtk_box_pack_start(GTK_BOX(row), list, FALSE, FALSE, 0);
     gtk_widget_show_all(row);
+    not_the_usual(list, NULL);
     gtk_file_chooser_set_extra_widget(GTK_FILE_CHOOSER(d), row);
     return list;
 }

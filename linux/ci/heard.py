@@ -22,6 +22,7 @@ check(f"{which} starts", reader.ready(), desk.read(reader.printed)[-1500:])
 VOICES = [("Paul", "en-US", "none"), ("Betty", "en-US", "none"), ("Karl", "de", "none")]
 p = desk.Program(command, folder, sound)
 p.engines([p.tone("klattara", VOICES), p.tone("something", [("Only", "en", "none")], "own"), p.tone("slow", [("Slow", "en", "none")], "pace 60")], "klattara")
+before = len(desk.read(reader.log))
 p.start()
 check("the window comes up", p.wait_for_window(), p.printed())
 time.sleep(3)
@@ -57,7 +58,8 @@ def not_a_word(what, said):
 
 
 start = shown("at the start", reader.new())
-hears("the title and the text box", start, "Speakalive", "Text to speak")
+if not hears("the title and the text box", start, "Speakalive", "Text to speak") and which == "orca":
+    print("\n".join(reader.events_told(before)[:260]), flush=True)
 r.part("control by control")
 for name, *more in (("Rate", "0"), ("Pitch", "0"), ("Volume", "100"), ("Reset Sliders", "button"), ("Speak F5", "button"), ("Play Pause F6", "button"), ("Stop F7", "button")):
     hears(name, press("Tab"), name, *more)
@@ -177,4 +179,15 @@ not_a_word("nor F7", reader.after(lambda: desk.key("F7"), 1))
 hears("leaving with a text", press("alt+F4", seconds=2.5), "You have unsaved text", "Save it before exiting")
 desk.key("alt+n")
 check("it leaves", p.ended(), p.printed())
+r.part("four more starts")
+for _ in range(4):
+    reader.new()
+    before = len(desk.read(reader.log))
+    p.start()
+    p.wait_for_window()
+    time.sleep(3)
+    if not hears("the title and the text box", shown("at the start", reader.new()), "Speakalive", "Text to speak") and which == "orca":
+        print("\n".join(reader.events_told(before)[:260]), flush=True)
+    desk.key("alt+F4")
+    check("it leaves", p.ended(), p.printed())
 r.end()
