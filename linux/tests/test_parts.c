@@ -202,7 +202,8 @@ static void test_text(void)
             const char *s = ((Piece *)p->pieces->pdata[i])->ssml;
             gsize n = strlen(s) - 15;
             g_string_append_len(all, s + 7, (gssize)n);
-            ends = ends && s[7 + n - 1] == '.';
+            while (n && (s[7 + n - 1] == ' ' || s[7 + n - 1] == '\n')) n--;       /* the blanks at the end of the book */
+            ends = ends && n && s[7 + n - 1] == '.';
         }
         check("each ends with a sentence", ends);
         for (a = all->str, b = book->str; ; a++, b++) {          /* nothing is lost: only the blanks differ */
