@@ -587,7 +587,7 @@ def files():
     check("Escape cancels", w.says("Save cancelled") and w.back() and w.in_text(), w.status())
     time.sleep(0.5)
     check("no file is left", not [f for f in os.listdir(folder) if f.startswith("long")], os.listdir(folder))
-    key("ctrl+shift+Tab", "ctrl+shift+Tab")
+    key("ctrl+Tab", "ctrl+Tab")                # past the one that does not start
     w.says("Engine: something")
     save("own.wav")
     words = message(w)

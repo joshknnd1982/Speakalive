@@ -58,8 +58,9 @@ def not_a_word(what, said):
 
 
 start = shown("at the start", reader.new())
-if not hears("the title and the text box", start, "Speakalive", "Text to speak") and which == "orca":
-    print("\n".join(reader.events_told(before)[:260]), flush=True)
+hears("the title and the text box", start, "Speakalive", "Text to speak")
+if not check("and nothing else", "combo box" not in start and "English" not in start, start) and which == "orca":
+    print("\n".join(reader.events_told(before)[:300]), flush=True)
 r.part("control by control")
 for name, *more in (("Rate", "0"), ("Pitch", "0"), ("Volume", "100"), ("Reset Sliders", "button"), ("Speak F5", "button"), ("Play Pause F6", "button"), ("Stop F7", "button")):
     hears(name, press("Tab"), name, *more)
@@ -186,8 +187,9 @@ for _ in range(4):
     p.start()
     p.wait_for_window()
     time.sleep(3)
-    if not hears("the title and the text box", shown("at the start", reader.new()), "Speakalive", "Text to speak") and which == "orca":
-        print("\n".join(reader.events_told(before)[:260]), flush=True)
+    start = shown("at the start", reader.new())
+    hears("the title and the text box", start, "Speakalive", "Text to speak")
+    check("and nothing else", "combo box" not in start and "English" not in start, start)
     desk.key("alt+F4")
     check("it leaves", p.ended(), p.printed())
 r.end()

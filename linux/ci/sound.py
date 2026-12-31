@@ -68,18 +68,22 @@ def found(piece, sound) -> tuple:
 
 
 def pitch_of(pcm, rate) -> float:
-    """The middle pitch of what is voiced, in hertz."""
+    """The middle pitch of what is voiced, in hertz: the shortest time after which the sound repeats itself nearly as well as after any other."""
     size, found = rate // 20, []
+    spectrum = np.fft.rfft(pcm.astype(float))
+    spectrum[int(900 * len(pcm) / rate):] = 0              # without what makes the vowels different
+    pcm = np.fft.irfft(spectrum, len(pcm))
     for at in range(0, len(pcm) - 2 * size, size):
-        x = pcm[at:at + 2 * size].astype(float)
-        if np.sqrt((x ** 2).mean()) < 600:
+        x = pcm[at:at + 2 * size]
+        if np.sqrt((x ** 2).mean()) < 400:
             continue
-        x -= x.mean()
-        c = np.correlate(x, x, "full")[len(x) - 1:]
-        low, high = rate // 400, rate // 55
-        best = int(c[low:high].argmax()) + low
-        if c[best] > 0.5 * c[0]:
-            found.append(rate / best)
+        x = x - x.mean()
+        low, high, n = rate // 600, rate // 45, len(x)
+        power = np.concatenate([[0], np.cumsum(x ** 2)])
+        like = np.array([(x[:n - k] * x[k:]).sum() / np.sqrt(power[n - k] * (power[n] - power[k]) + 1) for k in range(low, high)])
+        tops = [k for k in range(1, len(like) - 1) if like[k - 1] < like[k] >= like[k + 1]]
+        if tops and max(like[tops]) > 0.7:
+            found.append(rate / (low + next(k for k in tops if like[k] > 0.92 * max(like[tops]))))
     return statistics.median(found) if found else 0
 
 
@@ -104,10 +108,20 @@ def with_server(server: str) -> None:
             check("its voices come", wait(lambda: w.tab() == shown and w.choice("Voice"), 15), w.choice("Voice"))
             r.note("time to its voices", "%.1f s" % (time.monotonic() - began))
         if name == "openevv":                              # a grown-up voice, found by its first letters
-            key("alt+v")
-            desk.write("enus-r")
-            time.sleep(0.3)
-            check("the first letters of a voice find it", w.choice("Voice").startswith("enus-r"), w.choice("Voice"))
+            key("alt+v", "Home")
+            names = [w.choice("Voice")]
+            for _ in range(60):
+                key("Down")
+                time.sleep(0.05)
+                if w.choice("Voice") == names[-1]:
+                    break
+                names.append(w.choice("Voice"))
+            r.note("its voices", names)
+            wanted = next((n for n in names if "child" not in n and "elder" not in n), names[-1])
+            key("Home")
+            time.sleep(1.2)
+            desk.write(wanted)
+            check("the letters of a voice find it", wait(lambda: w.choice("Voice") == wanted, 1), (wanted, w.choice("Voice")))
             key("alt+s")
         r.note("language and voice", (w.choice("Language"), w.choice("Voice")))
         w.set_text(LONG[:-1])
@@ -261,7 +275,7 @@ def files(p, w, name) -> None:
         check("Rate", result["slow"][0] > 1.2 * length and result["fast"][0] < 0.8 * length, shown)
         check("Pitch", result["high"][1] > 1.1 * result["low"][1], shown)
         check("Volume", result["quiet"][2] < 0.7 * level, shown)
-    text = {"keynote-gold": ("[r50] ", "Codes of BestSpeech change the rate"), "klattara": ("[:speed 120] ", "Codes of Klattara change the rate"),
+    text = {"keynote-gold": ("[r50] ", "Codes of BestSpeech change the rate"), "klattara": ("[:speed 80] ", "Codes of Klattara change the rate"),
             "reloq": ("`vs30 ", "Codes of Reloq change the rate"), "espeak-ng": ('<prosody rate="slow">' + "|" + "</prosody>", "tags of SSML change the rate")}.get(name)
     if text:
         before, _, after = text[0].partition("|")
@@ -294,13 +308,16 @@ def word_by_word(p, w, ear) -> None:
             if one[1] and (not seen or seen[-1][1] != one):
                 seen.append((time.monotonic(), one))
             time.sleep(0.01)
+        ear.quiet_for(0.3, 5)
         marked = [text[a:b] for _, (a, b) in seen]
         loud = ear.loud(mark)
         begin = ear.times[loud[0]] if loud else 0
         r.note(name, [(word, round(t - begin, 2)) for word, (t, _) in zip(marked, seen)] or "it tells no words")
         if name != "RHVoice":                               # which plays its sound itself, and is not measured here
             begin and check(f"{name}: every word in its turn", marked == text.rstrip(".").split(), marked)
-            check("spread over the sentence", seen and abs(seen[0][0] - begin) < 0.2 and 0.6 < (seen[-1][0] - begin) / ((loud[-1] - loud[0]) / 100) < 1, seen and seen[-1][0] - begin)
+            long = (loud[-1] - loud[0]) / 100 if loud else 0
+            check("spread over the sentence", seen and abs(seen[0][0] - begin) < 0.2 and 0.6 < (seen[-1][0] - begin) / (long or 1) < 1,
+                  seen and "the first after %.2f s, the last after %.2f s of %.2f s" % (seen[0][0] - begin, seen[-1][0] - begin, long))
         w.menu("Speech", "h")
 
 
