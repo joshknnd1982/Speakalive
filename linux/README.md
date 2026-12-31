@@ -69,3 +69,17 @@ Some engines play their sound themselves and do not hand it over to other progra
 - Large texts are given to the engine in pieces, always at the end of a sentence.
 - In the Wayland session of KDE Plasma, copied text is found through its clipboard program, Klipper. Other Wayland desktops do not tell a program about copies while its window is in the background, so Speak Copied Text does not work there. Sona Linux's usual desktop, MATE, does not have this limit.
 
+## What was tested, and what was not
+
+Each change is tested by a computer, without a person. There the installed program is used by the keyboard alone, on a screen and with a sound output that exist only in the computer. Every menu entry and every key is used. What Linda and Orca say is written down and compared. The sound of the engines is recorded and measured, and a speech recognizer writes down what it hears.
+
+These engines were tested: OpenEVV, RHVoice, eSpeak NG, Keynote GOLD, Klattara, Reloq and OpenOrpheus. PulseAudio and PipeWire were tested as sound servers.
+
+These things were not tested:
+
+- a real sound card, headphones or Bluetooth
+- the whole Sona Linux with its MATE desktop on a real computer
+- a Wayland session, and with it copied text under Wayland
+- a braille display
+
+No person has listened to it yet, only the computer.

@@ -120,6 +120,39 @@ jobs:
           python3 -m venv "$RUNNER_TEMP/asr" && "$RUNNER_TEMP/asr/bin/pip" -q install faster-whisper
           "$RUNNER_TEMP/asr/bin/python" linux/ci/recognise.py "$RUNNER_TEMP/said"
 
+  # And the user's other engines, as their own packages build them.
+  voices:
+    needs: [build, windows]
+    runs-on: ubuntu-24.04
+    continue-on-error: ${{ github.ref_name == 'sona-linux' }}
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/checkout@v5
+        with: { repository: joshknnd1982/Klattara, path: klattara-source }
+      - uses: actions/checkout@v5
+        with: { repository: joshknnd1982/Reloq-C, path: reloq-source }
+      - uses: actions/checkout@v5
+        with: { repository: joshknnd1982/OpenOrpheus, path: orpheus-source }
+      - uses: cachix/install-nix-action@v31
+      - name: Build the program and the engines
+        run: |
+          nix-build -E 'with import <nixpkgs> { }; callPackage ./package.nix { }' -o result
+          for one in klattara reloq orpheus; do
+            nix-build -E "with import <nixpkgs> { config.allowUnfree = true; }; (callPackage ./$one-source/package.nix { }).overrideAttrs { doCheck = false; doInstallCheck = false; }" -o "$one"
+          done
+          ls {klattara,reloq,orpheus}/libexec/*
+      - name: Listen
+        timeout-minutes: 30
+        run: |
+          export KLATTARA="$(readlink -f klattara)" RELOQ="$(readlink -f reloq)" ORPHEUS="$(readlink -f orpheus)"
+          nix-shell linux/ci/shell.nix --run "bash linux/ci/desktop.sh python linux/ci/sound.py $PWD/result/bin/speakalive $RUNNER_TEMP/said pulseaudio"
+      - name: Write down what is in the files
+        if: ${{ !cancelled() }}
+        run: |
+          python3 -m venv "$RUNNER_TEMP/asr" && "$RUNNER_TEMP/asr/bin/pip" -q install faster-whisper
+          "$RUNNER_TEMP/asr/bin/python" linux/ci/recognise.py "$RUNNER_TEMP/said"
+
   # The installed program beside a running screen reader: Orca, and Linda as
   # Sona's flake builds it (from Sona's own store of ready-built parts).
   reader:

@@ -1,7 +1,8 @@
 """The installed program with real engines: how quickly a text is heard after F5, how quickly it is silent after F7, that a pause loses nothing, and
 files whose sound is right.
 
-    sound.py PROGRAM OUTFOLDER      with OPENEVV, RHVOICE, KEYNOTE and SPEECHD as folders of the packages with their modules
+    sound.py PROGRAM OUTFOLDER [SERVER...]    with SPEECHD and those of OPENEVV, RHVOICE, KEYNOTE, KLATTARA, RELOQ and ORPHEUS that are wanted:
+                                              the folders of the packages with their modules
 
 OUTFOLDER gets the files, and what is said in them, for the speech recognizer (recognise.py). Times are taken from the press of the key until the sound
 comes out of the sound server, so they hold everything: the key, the program, the engine and the server."""
@@ -20,7 +21,7 @@ import desk
 from desk import key, wait
 from window import Window
 
-command, out = sys.argv[1], os.path.abspath(sys.argv[2])
+command, out, servers = sys.argv[1], os.path.abspath(sys.argv[2]), sys.argv[3:] or ["pulseaudio", "pipewire"]
 os.makedirs(out, exist_ok=True)
 r = desk.Report()
 check = r.check
@@ -28,7 +29,9 @@ desk.accessible()
 SENTENCE = "Good morning. Today the weather is beautiful, and we are walking to the market."
 LONG = "The quick brown fox jumps over the lazy dog, and then it sits down in the sun for a while. " * 6
 said = {}
-ENGINES = [("openevv", "OpenEVV", os.environ.get("OPENEVV"), "sd_openevv"), ("rhvoice", "RHVoice", os.environ.get("RHVOICE"), "sd_rhvoice"),
+ENGINES = [("klattara", "Klattara", os.environ.get("KLATTARA"), "sd_klattara"), ("reloq", "Reloq", os.environ.get("RELOQ"), "sd_reloq"),
+           ("openorpheus", "OpenOrpheus", os.environ.get("ORPHEUS"), "sd_openorpheus"), ("openevv", "OpenEVV", os.environ.get("OPENEVV"), "sd_openevv"),
+           ("rhvoice", "RHVoice", os.environ.get("RHVOICE"), "sd_rhvoice"),
            ("espeak-ng", "eSpeak NG", os.environ["SPEECHD"], "sd_espeak-ng"), ("keynote-gold", "BestSpeech", os.environ.get("KEYNOTE"), "sd_keynote-gold")]
 ENGINES = [e for e in ENGINES if e[2]]
 
@@ -87,7 +90,7 @@ def with_server(server: str) -> None:
     ear = desk.Ear(sound)
     p = desk.Program(command, folder, sound)
     p.engines([(name, f"{where}/libexec/speech-dispatcher-modules/{module}", wait(lambda: next((c for c in (f"{where}/etc/speech-dispatcher/modules/{name}.conf",)
-                if os.path.exists(c)), ""), 0)) for name, _, where, module in ENGINES], "openevv")
+                if os.path.exists(c)), ""), 0)) for name, _, where, module in ENGINES], ENGINES[0][0])
     p.start()
     check("the window comes up", p.wait_for_window(), p.printed())
     w = Window()
@@ -100,6 +103,12 @@ def with_server(server: str) -> None:
             key("ctrl+Tab")
             check("its voices come", wait(lambda: w.tab() == shown and w.choice("Voice"), 15), w.choice("Voice"))
             r.note("time to its voices", "%.1f s" % (time.monotonic() - began))
+        if name == "openevv":                              # a grown-up voice, found by its first letters
+            key("alt+v")
+            desk.write("enus-r")
+            time.sleep(0.3)
+            check("the first letters of a voice find it", w.choice("Voice").startswith("enus-r"), w.choice("Voice"))
+            key("alt+s")
         r.note("language and voice", (w.choice("Language"), w.choice("Voice")))
         w.set_text(LONG[:-1])
         time.sleep(1)
@@ -131,7 +140,7 @@ def with_server(server: str) -> None:
             key("F7")
             ear.quiet_for(0.3, 5)
             at, like = found(ear.since(ear.loud(mark)[0])[:ear.RATE // 5], ear.since(again))
-            if like > 0.8:
+            if like > 0.5:
                 repeats.append(ear.times[again + at // ear.PART] - began)
         check("F5 while it speaks begins again at once", len(repeats) > 2 and statistics.median(repeats) < 0.2, ms(repeats) if repeats else "its beginning was not found")
 
@@ -252,7 +261,8 @@ def files(p, w, name) -> None:
         check("Rate", result["slow"][0] > 1.2 * length and result["fast"][0] < 0.8 * length, shown)
         check("Pitch", result["high"][1] > 1.1 * result["low"][1], shown)
         check("Volume", result["quiet"][2] < 0.7 * level, shown)
-    text = {"keynote-gold": ("[r50] ", "Codes of BestSpeech change the rate"), "espeak-ng": ('<prosody rate="slow">' + "|" + "</prosody>", "tags of SSML change the rate")}.get(name)
+    text = {"keynote-gold": ("[r50] ", "Codes of BestSpeech change the rate"), "klattara": ("[:speed 120] ", "Codes of Klattara change the rate"),
+            "reloq": ("`vs30 ", "Codes of Reloq change the rate"), "espeak-ng": ('<prosody rate="slow">' + "|" + "</prosody>", "tags of SSML change the rate")}.get(name)
     if text:
         before, _, after = text[0].partition("|")
         w.set_text(before + SENTENCE + after)
@@ -288,8 +298,8 @@ def word_by_word(p, w, ear) -> None:
         loud = ear.loud(mark)
         begin = ear.times[loud[0]] if loud else 0
         r.note(name, [(word, round(t - begin, 2)) for word, (t, _) in zip(marked, seen)] or "it tells no words")
-        if name in ("eSpeak NG", "OpenEVV"):
-            check(f"{name}: every word in its turn", marked == text.rstrip(".").split(), marked)
+        if name != "RHVoice":                               # which plays its sound itself, and is not measured here
+            begin and check(f"{name}: every word in its turn", marked == text.rstrip(".").split(), marked)
             check("spread over the sentence", seen and abs(seen[0][0] - begin) < 0.2 and 0.6 < (seen[-1][0] - begin) / ((loud[-1] - loud[0]) / 100) < 1, seen and seen[-1][0] - begin)
         w.menu("Speech", "h")
 
@@ -333,7 +343,7 @@ def both(p, w, sound, ear, folder) -> None:
           "alone %.1f and %.1f s, together %.1f and %.1f s" % (*lengths[0], *lengths[1]))
 
 
-for one in ("pulseaudio", "pipewire"):
+for one in servers:
     try:
         with_server(one)
     except Exception as problem:

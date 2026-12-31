@@ -33,6 +33,7 @@
 
 #define AUTOSAVE_MS  10000
 #define PROGRESS_MS  90
+#define SHOW_MS      500         /* the window waits so long for the first voices */
 #define WEB_MS       25000       /* watchdog: give up on a stuck web fetch */
 #define CLIP_MS      150         /* some programs fill the clipboard a little later */
 #define TYPE_MS      1000        /* letters typed in a list belong together for so long */
@@ -63,6 +64,8 @@ static gboolean dirty;           /* text changed since the last autosave */
 static gboolean modified;        /* text changed since the last text-file save */
 static gboolean speaking, paused;
 static gboolean quiet_job;       /* the date, the time or copied text: no messages about it */
+static guint    show_timer;
+static gboolean show_window(gpointer by_timer);
 static guint    job;             /* what is spoken or saved now, or 0 */
 static gboolean leaving;
 
@@ -616,6 +619,7 @@ static void engine_ready(int number, GPtrArray *voices)
     add_tab(number);
     if (new_tab && current < 0 && (settings.engine[0] ? !strcmp(tabs[number].info->module, settings.engine) : number == preferred)) show_engine(number);
     else if (number == current) populate_languages();
+    if (number == current) show_window(NULL);
 }
 
 static void all_known(void)
@@ -633,6 +637,7 @@ static void engine_absent(int number) { (void)number; }
 static void engine_failed(int number)
 {
     if (leaving || number != current) return;
+    show_window(NULL);
     if (saving.on) { save_ended(FALSE, FAILED_ENGINE, NULL); return; }
     speaking = paused = FALSE;
     job = 0;
@@ -1561,6 +1566,23 @@ static gboolean started(gpointer unused)
     return G_SOURCE_REMOVE;
 }
 
+/* The window comes when its lists are filled, which takes the engine a tenth of
+ * a second, or without them if it takes longer.  Lists that fill themselves
+ * right after the window came would draw a screen reader away from the text. */
+static gboolean show_window(gpointer by_timer)
+{
+    static gboolean shown;
+    if (shown || leaving) return G_SOURCE_REMOVE;
+    shown = TRUE;
+    if (show_timer && !by_timer) g_source_remove(show_timer);
+    show_timer = 0;
+    gtk_widget_grab_focus(text_view);
+    gtk_widget_show(main_window);
+    dirty = modified = FALSE;
+    g_idle_add_full(G_PRIORITY_LOW, started, NULL, NULL);
+    return G_SOURCE_REMOVE;
+}
+
 static void bring_to_front(void)
 {
     guint32 when = GDK_CURRENT_TIME;
@@ -1578,6 +1600,7 @@ static void activate(GtkApplication *a, gpointer unused)
     int first;
     (void)a; (void)unused;
     if (main_window) {                           /* it already runs: this was a second start */
+        show_window(NULL);
         bring_to_front();
         return;
     }
@@ -1611,10 +1634,7 @@ static void activate(GtkApplication *a, gpointer unused)
     g_unix_signal_add(SIGHUP, end_by_signal, NULL);
     watch_clipboard();
 
-    gtk_widget_grab_focus(text_view);
-    gtk_widget_show(main_window);
-    dirty = modified = FALSE;
-    g_idle_add_full(G_PRIORITY_LOW, started, NULL, NULL);
+    if (first >= 0) show_timer = g_timeout_add(SHOW_MS, show_window, GINT_TO_POINTER(1)); else show_window(NULL);
 }
 
 int main(int argc, char **argv)

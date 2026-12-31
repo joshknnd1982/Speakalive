@@ -115,11 +115,24 @@ static char *whole_name(GtkFileChooser *d, const char *typed, gboolean saving)
     return path;
 }
 
+static void close_list(GtkEntry *field)          /* it holds the keyboard while it is there */
+{
+    GtkEntryCompletion *list = gtk_entry_get_completion(field);
+    if (!list) return;
+    g_object_ref(list);
+    gtk_entry_set_completion(field, NULL);
+    gtk_entry_set_completion(field, list);
+    g_object_unref(list);
+}
+
 static gboolean name_event(GtkWidget *field, GdkEvent *e, gpointer dialog)
 {
-    GtkEntryCompletion *list;
     char *path;
     if (e->type != GDK_KEY_PRESS) return FALSE;
+    if ((e->key.state & gtk_accelerator_get_default_mod_mask()) == GDK_MOD1_MASK && e->key.keyval < 0x100) {
+        close_list(GTK_ENTRY(field));        /* the letters with Alt go to the window, also from the list */
+        return gtk_window_activate_key(dialog, &e->key);
+    }
     switch (e->key.keyval) {
     case GDK_KEY_Return: case GDK_KEY_KP_Enter: case GDK_KEY_ISO_Enter:
         break;
@@ -134,13 +147,7 @@ static gboolean name_event(GtkWidget *field, GdkEvent *e, gpointer dialog)
     if (g_object_get_data(G_OBJECT(field), "in-list")) return FALSE;
     path = whole_name(dialog, gtk_entry_get_text(GTK_ENTRY(field)), gtk_file_chooser_get_action(dialog) == GTK_FILE_CHOOSER_ACTION_SAVE);
     if (!path) return FALSE;
-    list = gtk_entry_get_completion(GTK_ENTRY(field));
-    if (list) {                          /* this closes the list, which holds the keyboard */
-        g_object_ref(list);
-        gtk_entry_set_completion(GTK_ENTRY(field), NULL);
-        gtk_entry_set_completion(GTK_ENTRY(field), list);
-        g_object_unref(list);
-    }
+    close_list(GTK_ENTRY(field));
     g_object_set_data_full(G_OBJECT(dialog), "named", path, g_free);
     gtk_dialog_response(dialog, RESPONSE_NAMED);
     return TRUE;
