@@ -421,7 +421,7 @@ void show_tags(const EngineInfo *engine)
     gtk_dialog_add_button(GTK_DIALOG(d), "_Close", GTK_RESPONSE_CLOSE);
     gtk_window_set_default_size(GTK_WINDOW(d), 640, 420);
     first = gtk_tree_path_new_first();
-    gtk_tree_view_set_cursor(GTK_TREE_VIEW(view), first, NULL, FALSE);
+    gtk_tree_view_set_cursor(GTK_TREE_VIEW(view), first, gtk_tree_view_get_column(GTK_TREE_VIEW(view), 0), FALSE);     /* without a column no row has the focus */
     gtk_tree_path_free(first);
     gtk_widget_grab_focus(view);
     gtk_widget_show_all(d);
