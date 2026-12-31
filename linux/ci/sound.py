@@ -143,6 +143,7 @@ def with_server(server: str) -> None:
         ear.quiet_for(0.4)
         loud = ear.loud(mark)
         whole = (loud[-1] - loud[0]) / 100
+        reference = ear.since(loud[0])[:(loud[-1] + 1 - loud[0]) * ear.PART]
         store(f"{server}-{name}-heard", ear.since(max(0, loud[0] - 20))[:(loud[-1] - loud[0] + 40) * ear.PART], ear.RATE, SENTENCE)
         mark = ear.now()
         key("F5")
@@ -161,10 +162,18 @@ def with_server(server: str) -> None:
         w.says("Ready", 20)
         ear.quiet_for(0.4)
         rest = ear.loud(again)
-        spoken = (cut - loud[0] + rest[-1] - rest[0]) / 100 if rest else 0
         check("a pause is silent at once", held < 0.25, "%.0f ms" % (held * 1000))
         check("it goes on at once", first and first - began < 0.5, "%.0f ms" % ((first - began) * 1000 if first else -1))
-        check("where it stopped: nothing is lost and nothing comes twice", abs(spoken - whole) < 0.35, "%.2f s, without a pause %.2f s" % (spoken, whole))
+        # where in the speech without a pause is the end of the first part, and where the beginning of the second?
+        size = ear.RATE // 5
+        before, like1 = found(ear.since(mark)[(cut + 1 - mark) * ear.PART - size:][:size], reference)
+        after, like2 = found(ear.since(rest[0])[:size], reference) if rest else (0, 0)
+        between = reference[before + size:after]
+        lost = sum(abs(between[n:n + ear.PART].astype(int)).max() > 600 for n in range(0, len(between), ear.PART)) / 100
+        twice = max(0, (before + size - after) / ear.RATE)
+        check("where it stopped: nothing is lost and nothing comes twice", min(like1, like2) > 0.7 and lost < 0.05 and twice < 0.05,
+              "it stopped at %.2f s and went on at %.2f s, as like as %.2f and %.2f; whole %.2f s, the second part %.2f s" %
+              ((before + size) / ear.RATE, after / ear.RATE, like1, like2, whole, (rest[-1] - rest[0]) / 100 if rest else 0))
         joined = np.concatenate([ear.since(max(0, loud[0] - 20))[:(cut + 1 - loud[0] + 20) * ear.PART], ear.since(rest[0])[:(rest[-1] - rest[0] + 20) * ear.PART]]) if rest else np.zeros(1)
         store(f"{server}-{name}-paused", joined, ear.RATE, SENTENCE)
         if server == "pulseaudio":
@@ -176,7 +185,7 @@ def with_server(server: str) -> None:
     time.sleep(0.5)
     key("alt+n")
     check("it leaves", p.ended(), p.printed())
-    left = subprocess.run(["pgrep", "-af", "sd_(openevv|rhvoice|espeak|keynote)"], capture_output=True, text=True).stdout
+    left = subprocess.run(["ps", "-o", "args=", "-s", str(p.process.pid)], capture_output=True, text=True).stdout
     check("no engine is left running", not left, left)
 
 
@@ -189,12 +198,10 @@ def files(p, w, name) -> None:
         key("ctrl+shift+s")
         w.dialog("Save spoken audio")
         desk.write(path)
-        time.sleep(0.5)
         key("Return")
         done = wait(lambda: os.path.exists(path) and w.says("Audio saved", 0.1), 30)
         if not done:
-            r.note("not saved; in front is", (desk.active_title(), [(atspi.role(c), atspi.name(c), atspi.text(c)) for x in atspi.windows(w.app) if atspi._safe(x.get_name) != desk.TITLE
-                                                                    for c in atspi.walk(x) if atspi.role(c) in ("text", "label", "progress bar")][:12], os.listdir(folder), p.printed()[-600:]))
+            r.note("not saved; in front is", (desk.active_title(), w.status(), w.message_words(1), os.listdir(folder), p.printed()[-300:]))
             key("Escape")
             time.sleep(0.5)
             key("Escape")

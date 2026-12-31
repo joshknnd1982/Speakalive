@@ -77,7 +77,7 @@ def close(w, *keys):
 
 def quit_program(p, w, answer="n"):
     key("alt+F4")
-    if wait(lambda: p.ended(0) or desk.active_title() != desk.TITLE or not atspi.windows(w.app), 5) and not p.ended(0.5):
+    if wait(lambda: p.ended(0) or w.message(0), 5) and not p.ended(0):
         key("alt+" + answer)
     return p.ended()
 
@@ -157,10 +157,13 @@ def speaking():
     key("Prior")
     time.sleep(0.2)
     r.note("after Page Up", w.value("Volume"))
-    key("End", "Next")
+    key("Next")
+    time.sleep(0.2)
+    r.note("after Page Down", w.value("Volume"))
+    key("End", "Prior")
     time.sleep(0.2)
     values = (w.value("Rate"), w.value("Pitch"), w.value("Volume"))
-    check("the arrow keys and Page Down move them", values[:2] == (3, -2) and values[2] == 80, values)
+    check("the arrow keys and Page Up move them", values[:2] == (3, -2) and values[2] == 80, values)
     w.set_text("one two")
     told = new_text(p, lambda: key("alt+k"))
     check("Alt+K speaks, with these settings", told and [told[0]["settings"].get(n) for n in ("rate", "pitch", "volume")] == ["30", "-20", "60"], told)
@@ -186,11 +189,10 @@ def speaking():
     check("the voice of the first language is still the chosen one", w.choice("Voice") == "Paul", w.choice("Voice"))
     key("alt+s", "ctrl+Tab")
     check("Ctrl+Tab goes to the next engine", w.says("Engine: something") and w.tab() == "something", (w.status(), w.tab()))
-    check("the focus stays in the text", w.in_text())
+    check("the focus stays in the text", w.in_text(), (c := atspi.focused(w.top())) and (atspi.role(c), atspi.name(c)))
     check("an engine with one language has no list of them", not w.one("combo box", "Language") and w.choice("Voice") == "Only", w.choice("Voice"))
     key("ctrl+Tab")
-    box = wait(lambda: next((x for x in atspi.windows(w.app) if atspi.role(x) in ("alert", "dialog")), None), 8)
-    words = " ".join(atspi._safe(c.get_name, default="") for c in atspi.walk(box) if atspi.role(c) == "label") if box else ""
+    words = w.message_words()
     check("an engine that does not start is told", "That speech engine could not be started." in words, words)
     key("Return")
     time.sleep(0.5)
@@ -332,8 +334,7 @@ def words_and_menus():
 
     r.part("names of voices")
     w.menu("Speech", "b")
-    box = wait(lambda: next((x for x in atspi.windows(w.app) if atspi.role(x) in ("alert", "dialog")), None), 5)
-    words = " ".join(atspi._safe(c.get_name, default="") for c in atspi.walk(box) if atspi.role(c) == "label") if box else ""
+    words = w.message_words()
     check("nothing to back up yet", "There are no custom voice names to back up yet." in words, words)
     key("Return")
     time.sleep(0.4)
@@ -357,8 +358,7 @@ def words_and_menus():
     key("ctrl+a")
     desk.write(path)
     key("Return")
-    box = wait(lambda: next((x for x in atspi.windows(w.app) if atspi.role(x) in ("alert", "dialog") and desk.active_title() == desk.TITLE), None), 5)
-    words = " ".join(atspi._safe(c.get_name, default="") for c in atspi.walk(box) if atspi.role(c) == "label") if box else ""
+    words = w.message_words()
     check("Backed up", "Backed up 1 voice name." in words, words)
     key("Return")
     data = open(path + ".savn", "rb").read() if os.path.exists(path + ".savn") else b""
@@ -377,8 +377,7 @@ def words_and_menus():
         key("ctrl+l")
         desk.write(path + "-x.savn")
         key("Return")
-        box = wait(lambda: next((x for x in atspi.windows(w.app) if atspi.role(x) in ("alert", "dialog") and desk.active_title() == desk.TITLE), None), 5)
-        said = " ".join(atspi._safe(c.get_name, default="") for c in atspi.walk(box) if atspi.role(c) == "label") if box else ""
+        said = w.message_words()
         check(words[:40], words in said, (said, desk.active_title()))
         key("Return")
         time.sleep(0.4)
@@ -407,9 +406,7 @@ class Pages(http.server.BaseHTTPRequestHandler):
 
 
 def message(w, seconds=8):
-    """The words of the message that is in front."""
-    box = wait(lambda: next((x for x in atspi.windows(w.app) if atspi.role(x) in ("alert", "dialog")), None), seconds)
-    return " ".join(atspi._safe(c.get_name, default="") for c in atspi.walk(box) if atspi.role(c) == "label") if box else ""
+    return w.message_words(seconds)
 
 
 def files():
@@ -506,12 +503,20 @@ def files():
     w.menu("File", "t")
     check("Save Audio in Stereo", w.says("Audio will be saved in stereo"), w.status())
     save("both.wav")
-    check("in stereo", w.says("Audio saved") and wait(lambda: look("both.wav", 2), 5))
+    check("in stereo", wait(lambda: look("both.wav", 2), 5) and w.says("Audio saved"))
+    key("ctrl+shift+s")
+    w.dialog("Save spoken audio")
+    desk.write("short")
+    key("Return")
+    check("only a name is enough: the last folder, and the type of the list", wait(lambda: os.path.exists(folder + "/short.wav"), 5), os.listdir(folder))
+    w.back()
     save("small.mp3")
     check("MP3 by its name", wait(lambda: "small.mp3" in notified(), 8), notified())
     decoded = subprocess.run(["lame", "--quiet", "--decode", folder + "/small.mp3", folder + "/decoded.wav"], capture_output=True, text=True)
-    with wave.open(folder + "/decoded.wav") as f:
-        length, channels = f.getnframes() / f.getframerate(), f.getnchannels()
+    length = channels = 0
+    if not decoded.returncode:
+        with wave.open(folder + "/decoded.wav") as f:
+            length, channels = f.getnframes() / f.getframerate(), f.getnchannels()
     check("it is a real one", not decoded.returncode and abs(length - 4) < 0.2 and channels == 2, (length, channels, decoded.stderr))
     key("ctrl+shift+s")
     w.dialog("Save spoken audio")

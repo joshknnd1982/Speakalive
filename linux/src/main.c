@@ -168,6 +168,16 @@ static void show_rows(GtkWidget *list, GtkListStore *rows)
     g_object_unref(rows);
 }
 
+/* To a screen reader the name of a list is what is chosen in it.  GTK keeps the
+ * old one when the list is empty, and says nothing when another list has its
+ * choice in the same row. */
+static void tell_choice(GtkWidget *list)
+{
+    AtkObject *a = gtk_widget_get_accessible(list);
+    ATK_OBJECT_GET_CLASS(a)->set_name(a, gtk_combo_box_get_active(GTK_COMBO_BOX(list)) < 0 ? "" : NULL);
+    g_object_notify(G_OBJECT(a), "accessible-name");
+}
+
 static int row_number(GtkWidget *list)           /* what the chosen row stands for, or -1 */
 {
     GtkTreeIter i;
@@ -212,6 +222,7 @@ static void populate_voices(void)
         gtk_combo_box_set_active(GTK_COMBO_BOX(voice_list), 0);
         t->voice = row_number(voice_list);
     }
+    tell_choice(voice_list);
     gtk_widget_set_sensitive(voice_list, n > 0);
     gtk_widget_set_sensitive(voice_label, n > 0);
     filling = FALSE;
@@ -228,6 +239,7 @@ static void populate_languages(void)
         gtk_list_store_insert_with_values(rows, NULL, -1, 0, ((Language *)t->languages->pdata[i])->name, 1, (int)i, -1);
     show_rows(language_list, rows);
     if (several) choose_row(language_list, t->language);
+    tell_choice(language_list);
     /* most engines speak one language, and then there is nothing to choose, as on Windows */
     if (!several && gtk_widget_has_focus(language_list)) gtk_widget_grab_focus(voice_list);
     gtk_widget_set_visible(language_list, several);
@@ -501,8 +513,11 @@ static void show_engine(int number)              /* turns to its tab, which swit
 static void cycle_engine(int by)
 {
     int n = gtk_notebook_get_n_pages(GTK_NOTEBOOK(notebook)), at = gtk_notebook_get_current_page(GTK_NOTEBOOK(notebook));
+    gboolean there = gtk_widget_is_focus(notebook);
     if (saving.on || n <= 1) return;
+    if (!there) gtk_widget_set_can_focus(notebook, FALSE);       /* or it may take the focus from the text */
     gtk_notebook_set_current_page(GTK_NOTEBOOK(notebook), (at + by + n) % n);
+    if (!there) gtk_widget_set_can_focus(notebook, TRUE);
 }
 
 static void add_tab(int number)
@@ -571,11 +586,14 @@ static void all_known(void)
     else { can_speak(TRUE); show_engine(first); }
 }
 
+static void save_ended(gboolean good, FailedWhy why, const char *detail);
+
 static void engine_absent(int number) { (void)number; }
 
 static void engine_failed(int number)
 {
     if (leaving || number != current) return;
+    if (saving.on) { save_ended(FALSE, FAILED_ENGINE, NULL); return; }
     speaking = paused = FALSE;
     job = 0;
     status_quiet("Engine failed to initialise");
@@ -1378,9 +1396,18 @@ static GtkWidget *add_list(GtkWidget *grid, int row, const char *text, GtkWidget
     return list;
 }
 
+/* A button of GTK that is pressed by a key looks pressed for a quarter of a
+ * second before it acts.  Speak and Stop must act at once. */
+typedef GtkButton QuickButton;
+typedef GtkButtonClass QuickButtonClass;
+G_DEFINE_TYPE(QuickButton, quick_button, GTK_TYPE_BUTTON)
+static void quick_button_act(GtkButton *b) { gtk_button_clicked(b); }
+static void quick_button_class_init(QuickButtonClass *c) { c->activate = quick_button_act; }
+static void quick_button_init(QuickButton *b) { (void)b; }
+
 static GtkWidget *add_button(GtkWidget *row, const char *text, GCallback call, gboolean at_end)
 {
-    GtkWidget *b = gtk_button_new_with_mnemonic(text);
+    GtkWidget *b = g_object_new(quick_button_get_type(), "label", text, "use-underline", TRUE, NULL);
     g_signal_connect_swapped(b, "clicked", call, NULL);
     if (at_end) gtk_box_pack_end(GTK_BOX(row), b, FALSE, FALSE, 0);
     else gtk_box_pack_start(GTK_BOX(row), b, FALSE, FALSE, 0);

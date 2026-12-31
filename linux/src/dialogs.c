@@ -85,6 +85,50 @@ char *ask_line(const char *title, const char *label, const char *hint, const cha
 
 static char *last_folder;
 
+/* Enter in the field for the name.  GTK first looks at the disk in the
+ * background, and an Enter that comes while it still does so, after a path that
+ * was pasted or typed quickly, is lost.  So a whole name is taken here at once;
+ * everything else, such as the name of a folder, is left to GTK. */
+#define RESPONSE_NAMED 1
+
+static gboolean name_key(GtkWidget *d, GdkEventKey *e, gpointer saving)
+{
+    GtkWidget *field = gtk_window_get_focus(GTK_WINDOW(d));
+    const char *typed;
+    char *name, *path = NULL, *folder;
+    gboolean good;
+    if ((e->keyval != GDK_KEY_Return && e->keyval != GDK_KEY_KP_Enter && e->keyval != GDK_KEY_ISO_Enter)
+        || !field || !GTK_IS_ENTRY(field) || strcmp(G_OBJECT_TYPE_NAME(field), "GtkFileChooserEntry")) return FALSE;
+    typed = gtk_entry_get_text(GTK_ENTRY(field));
+    name = typed[0] && !strstr(typed, "://") ? g_filename_from_utf8(typed, -1, NULL, NULL, NULL) : NULL;
+    if (!name) return FALSE;
+    if (g_path_is_absolute(name)) path = g_strdup(name);
+    else if (g_str_has_prefix(name, "~/")) path = g_build_filename(g_get_home_dir(), name + 2, NULL);
+    else if (name[0] != '~' && (folder = gtk_file_chooser_get_current_folder(GTK_FILE_CHOOSER(d)))) {
+        path = g_build_filename(folder, name, NULL);
+        g_free(folder);
+    }
+    folder = path ? g_path_get_dirname(path) : NULL;
+    good = path && !g_str_has_suffix(path, "/") && !g_file_test(path, G_FILE_TEST_IS_DIR)
+           && (saving ? g_file_test(folder, G_FILE_TEST_IS_DIR) : g_file_test(path, G_FILE_TEST_EXISTS));
+    if (good) {
+        g_object_set_data_full(G_OBJECT(d), "named", g_strdup(path), g_free);
+        gtk_dialog_response(GTK_DIALOG(d), RESPONSE_NAMED);
+    }
+    g_free(folder);
+    g_free(path);
+    g_free(name);
+    return good;
+}
+
+/* Runs the window; what was chosen in it, or NULL. */
+static char *chosen_file(GtkWidget *d)
+{
+    int answer = gtk_dialog_run(GTK_DIALOG(d));
+    if (answer == RESPONSE_NAMED) return g_strdup(g_object_get_data(G_OBJECT(d), "named"));
+    return answer == GTK_RESPONSE_ACCEPT ? gtk_file_chooser_get_filename(GTK_FILE_CHOOSER(d)) : NULL;
+}
+
 static GtkWidget *file_window(const char *title, gboolean save)
 {
     GtkWidget *d = gtk_file_chooser_dialog_new(title, GTK_WINDOW(main_window), save ? GTK_FILE_CHOOSER_ACTION_SAVE : GTK_FILE_CHOOSER_ACTION_OPEN,
@@ -95,6 +139,7 @@ static GtkWidget *file_window(const char *title, gboolean save)
     gtk_file_chooser_set_current_folder(GTK_FILE_CHOOSER(d), folder);
     gtk_file_chooser_set_local_only(GTK_FILE_CHOOSER(d), TRUE);
     gtk_dialog_set_default_response(GTK_DIALOG(d), GTK_RESPONSE_ACCEPT);
+    g_signal_connect(d, "key-press-event", G_CALLBACK(name_key), GINT_TO_POINTER(save));
     dark_dress(d);
     return d;
 }
@@ -166,21 +211,19 @@ static void remember_folder(const char *path)
 static char *save_window(const char *title, Kinds *k, const char *const *extensions, gboolean only_these, const char *name)
 {
     GtkWidget *d = file_window(title, TRUE), *list = add_kinds(d, "Save as _type:", k);
-    char *path = NULL;
+    char *path;
     if (name) gtk_file_chooser_set_current_name(GTK_FILE_CHOOSER(d), name);
-    while (!path && gtk_dialog_run(GTK_DIALOG(d)) == GTK_RESPONSE_ACCEPT) {
-        path = gtk_file_chooser_get_filename(GTK_FILE_CHOOSER(d));
-        if (path) {
-            char *base = g_path_get_basename(path);
-            gboolean has_one = only_these ? ends_with(path, extensions[0]) || ends_with(path, extensions[1]) : strchr(base, '.') != NULL;
-            if (!has_one) {
-                char *longer = g_strconcat(path, extensions[gtk_combo_box_get_active(GTK_COMBO_BOX(list)) == 1], NULL);
-                g_free(path);
-                path = longer;
-            }
-            g_free(base);
-            if (!may_replace(path)) g_clear_pointer(&path, g_free);
+    while ((path = chosen_file(d))) {
+        char *base = g_path_get_basename(path);
+        gboolean has_one = only_these ? ends_with(path, extensions[0]) || ends_with(path, extensions[1]) : strchr(base, '.') != NULL;
+        if (!has_one) {
+            char *longer = g_strconcat(path, extensions[gtk_combo_box_get_active(GTK_COMBO_BOX(list)) == 1], NULL);
+            g_free(path);
+            path = longer;
         }
+        g_free(base);
+        if (may_replace(path)) break;
+        g_free(path);
     }
     if (path) remember_folder(path);
     gtk_widget_destroy(d);
@@ -213,9 +256,9 @@ char *ask_open_file(const char *title, const char *kind, const char *pattern)
     const char *patterns[] = { pattern, "*", NULL };
     Kinds k = { kinds, patterns };
     GtkWidget *d = file_window(title, FALSE);
-    char *path = NULL;
+    char *path;
     add_kinds(d, "Files of _type:", &k);
-    if (gtk_dialog_run(GTK_DIALOG(d)) == GTK_RESPONSE_ACCEPT) path = gtk_file_chooser_get_filename(GTK_FILE_CHOOSER(d));
+    path = chosen_file(d);
     if (path) remember_folder(path);
     gtk_widget_destroy(d);
     return path;

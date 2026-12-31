@@ -11,10 +11,19 @@ class Window:
         self.app = atspi.program("speakalive")
 
     def top(self, title=desk.TITLE):
+        """The window with this title. Messages may have the title of the main window: see message()."""
         for w in atspi.windows(self.app):
-            if atspi._safe(w.get_name) == title:
+            if atspi._safe(w.get_name) == title and (title != desk.TITLE or atspi.role(w) == "frame"):
                 return w
         return None
+
+    def message(self, seconds: float = 8):
+        """The message that is in front, once one is."""
+        return desk.wait(lambda: next((x for x in atspi.windows(self.app) if atspi.role(x) == "alert"), None), seconds)
+
+    def message_words(self, seconds: float = 8) -> str:
+        box = self.message(seconds)
+        return " ".join(atspi._safe(c.get_name, default="") for c in atspi.walk(box) if atspi.role(c) == "label") if box else ""
 
     def one(self, role, name=None, below=None):
         for c in atspi.walk(below or self.top()):
@@ -81,7 +90,7 @@ class Window:
 
     def back(self, seconds: float = 5) -> bool:
         """The main window is in front again, and a control in it has the focus."""
-        ok = desk.wait(lambda: desk.active_title() == desk.TITLE, seconds)
+        ok = desk.wait(lambda: desk.active_title() == desk.TITLE and len(atspi.windows(self.app)) == 1, seconds)
         return bool(ok and desk.wait(lambda: atspi.focused(self.top()), 3))
 
     def in_text(self) -> bool:
