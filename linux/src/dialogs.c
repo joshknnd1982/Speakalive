@@ -388,6 +388,8 @@ void show_tags(const EngineInfo *engine)
     GtkWidget *box, *d, *view, *scroll;
     GtkListStore *store;
     GtkTreePath *first;
+    GtkTreeViewColumn *column;
+    GList *cells;
     const TagInfo *t = engine->kind->tags;
     static const char *const heads[] = { "Tag", "What it does" };
     int i;
@@ -421,7 +423,12 @@ void show_tags(const EngineInfo *engine)
     gtk_dialog_add_button(GTK_DIALOG(d), "_Close", GTK_RESPONSE_CLOSE);
     gtk_window_set_default_size(GTK_WINDOW(d), 640, 420);
     first = gtk_tree_path_new_first();
-    gtk_tree_view_set_cursor(GTK_TREE_VIEW(view), first, gtk_tree_view_get_column(GTK_TREE_VIEW(view), 0), FALSE);     /* without a column no row has the focus */
+    /* Without a column no row has the focus for a screen reader, and without a
+     * cell the first press of an arrow key only goes to the cell. */
+    column = gtk_tree_view_get_column(GTK_TREE_VIEW(view), 0);
+    cells = gtk_cell_layout_get_cells(GTK_CELL_LAYOUT(column));
+    gtk_tree_view_set_cursor_on_cell(GTK_TREE_VIEW(view), first, column, cells->data, FALSE);
+    g_list_free(cells);
     gtk_tree_path_free(first);
     gtk_widget_grab_focus(view);
     gtk_widget_show_all(d);
