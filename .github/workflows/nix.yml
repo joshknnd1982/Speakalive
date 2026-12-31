@@ -66,3 +66,18 @@ jobs:
       - uses: cachix/install-nix-action@v31
       - name: Compile
         run: nix-shell -p pkgsCross.mingw32.stdenv.cc python3 --run 'python3 linux/ci/windows_check.py before .'
+
+  # The installed program on a desktop without a screen, read through AT-SPI,
+  # the interface that screen readers use, and driven by real key presses.
+  keys:
+    runs-on: ubuntu-24.04
+    continue-on-error: ${{ github.ref_name == 'sona-linux' }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+      - uses: cachix/install-nix-action@v31
+      - name: Build
+        run: nix-build -E 'with import <nixpkgs> { }; callPackage ./package.nix { }' -o result
+      - name: Use it
+        timeout-minutes: 30
+        run: nix-shell linux/ci/shell.nix --run "bash linux/ci/desktop.sh python linux/ci/keys.py $PWD/result/bin/speakalive"

@@ -24,6 +24,7 @@
 #include "settings.h"
 #include "shared.h"
 #include "speech.h"
+#include "text.h"
 #include "web.h"
 
 #ifndef SA_VERSION
