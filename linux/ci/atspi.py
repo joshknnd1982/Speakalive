@@ -42,7 +42,15 @@ def role(node) -> str:
     return _safe(node.get_role_name, default="")
 
 
+def news() -> None:
+    """Lets what the program told arrive. What is known here of the states of its controls would be old otherwise."""
+    context = GLib.MainContext.default()
+    while context.iteration(False):
+        pass
+
+
 def has(node, *states) -> bool:
+    news()
     found = _safe(node.get_state_set)
     return bool(found) and all(found.contains(s) for s in states)
 

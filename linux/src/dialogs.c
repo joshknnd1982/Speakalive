@@ -85,40 +85,72 @@ char *ask_line(const char *title, const char *label, const char *hint, const cha
 
 static char *last_folder;
 
-/* Enter in the field for the name.  GTK first looks at the disk in the
- * background, and an Enter that comes while it still does so, after a path that
- * was pasted or typed quickly, is lost.  So a whole name is taken here at once;
- * everything else, such as the name of a folder, is left to GTK. */
+/* Enter in the field for the name.  While one types there, GTK shows a list of
+ * the files that begin so, and an Enter right after a quickly typed or a pasted
+ * path went to that list and was lost.  So a whole name is taken at once, unless
+ * the arrow keys were used to choose in the list.  Everything else, such as the
+ * name of a folder, is left to GTK. */
 #define RESPONSE_NAMED 1
 
-static gboolean name_key(GtkWidget *d, GdkEventKey *e, gpointer saving)
+static char *whole_name(GtkFileChooser *d, const char *typed, gboolean saving)
 {
-    GtkWidget *field = gtk_window_get_focus(GTK_WINDOW(d));
-    const char *typed;
-    char *name, *path = NULL, *folder;
+    char *name = typed[0] && !strstr(typed, "://") ? g_filename_from_utf8(typed, -1, NULL, NULL, NULL) : NULL, *path = NULL, *folder;
     gboolean good;
-    if ((e->keyval != GDK_KEY_Return && e->keyval != GDK_KEY_KP_Enter && e->keyval != GDK_KEY_ISO_Enter)
-        || !field || !GTK_IS_ENTRY(field) || strcmp(G_OBJECT_TYPE_NAME(field), "GtkFileChooserEntry")) return FALSE;
-    typed = gtk_entry_get_text(GTK_ENTRY(field));
-    name = typed[0] && !strstr(typed, "://") ? g_filename_from_utf8(typed, -1, NULL, NULL, NULL) : NULL;
-    if (!name) return FALSE;
+    if (!name) return NULL;
     if (g_path_is_absolute(name)) path = g_strdup(name);
     else if (g_str_has_prefix(name, "~/")) path = g_build_filename(g_get_home_dir(), name + 2, NULL);
-    else if (name[0] != '~' && (folder = gtk_file_chooser_get_current_folder(GTK_FILE_CHOOSER(d)))) {
+    else if (name[0] != '~' && (folder = gtk_file_chooser_get_current_folder(d))) {
         path = g_build_filename(folder, name, NULL);
         g_free(folder);
     }
-    folder = path ? g_path_get_dirname(path) : NULL;
-    good = path && !g_str_has_suffix(path, "/") && !g_file_test(path, G_FILE_TEST_IS_DIR)
-           && (saving ? g_file_test(folder, G_FILE_TEST_IS_DIR) : g_file_test(path, G_FILE_TEST_EXISTS));
-    if (good) {
-        g_object_set_data_full(G_OBJECT(d), "named", g_strdup(path), g_free);
-        gtk_dialog_response(GTK_DIALOG(d), RESPONSE_NAMED);
-    }
-    g_free(folder);
-    g_free(path);
     g_free(name);
-    return good;
+    if (!path) return NULL;
+    folder = g_path_get_dirname(path);
+    good = !g_str_has_suffix(path, "/") && !g_file_test(path, G_FILE_TEST_IS_DIR)
+           && (saving ? g_file_test(folder, G_FILE_TEST_IS_DIR) : g_file_test(path, G_FILE_TEST_EXISTS));
+    g_free(folder);
+    if (!good) g_clear_pointer(&path, g_free);
+    return path;
+}
+
+static gboolean name_event(GtkWidget *field, GdkEvent *e, gpointer dialog)
+{
+    GtkEntryCompletion *list;
+    char *path;
+    if (e->type != GDK_KEY_PRESS) return FALSE;
+    switch (e->key.keyval) {
+    case GDK_KEY_Return: case GDK_KEY_KP_Enter: case GDK_KEY_ISO_Enter:
+        break;
+    case GDK_KEY_Up: case GDK_KEY_Down: case GDK_KEY_KP_Up: case GDK_KEY_KP_Down:
+    case GDK_KEY_Page_Up: case GDK_KEY_Page_Down: case GDK_KEY_KP_Page_Up: case GDK_KEY_KP_Page_Down:
+        g_object_set_data(G_OBJECT(field), "in-list", GINT_TO_POINTER(1));
+        return FALSE;
+    default:
+        g_object_set_data(G_OBJECT(field), "in-list", NULL);
+        return FALSE;
+    }
+    if (g_object_get_data(G_OBJECT(field), "in-list")) return FALSE;
+    path = whole_name(dialog, gtk_entry_get_text(GTK_ENTRY(field)), gtk_file_chooser_get_action(dialog) == GTK_FILE_CHOOSER_ACTION_SAVE);
+    if (!path) return FALSE;
+    list = gtk_entry_get_completion(GTK_ENTRY(field));
+    if (list) {                          /* this closes the list, which holds the keyboard */
+        g_object_ref(list);
+        gtk_entry_set_completion(GTK_ENTRY(field), NULL);
+        gtk_entry_set_completion(GTK_ENTRY(field), list);
+        g_object_unref(list);
+    }
+    g_object_set_data_full(G_OBJECT(dialog), "named", path, g_free);
+    gtk_dialog_response(dialog, RESPONSE_NAMED);
+    return TRUE;
+}
+
+/* The field is GTK's own, and in a window that opens a file it comes only when it is needed. */
+static void focus_moved(GtkWindow *d, GtkWidget *to, gpointer unused)
+{
+    (void)unused;
+    if (!to || !GTK_IS_ENTRY(to) || strcmp(G_OBJECT_TYPE_NAME(to), "GtkFileChooserEntry") || g_object_get_data(G_OBJECT(to), "known")) return;
+    g_object_set_data(G_OBJECT(to), "known", GINT_TO_POINTER(1));
+    g_signal_connect(to, "event", G_CALLBACK(name_event), d);
 }
 
 /* Runs the window; what was chosen in it, or NULL. */
@@ -139,7 +171,7 @@ static GtkWidget *file_window(const char *title, gboolean save)
     gtk_file_chooser_set_current_folder(GTK_FILE_CHOOSER(d), folder);
     gtk_file_chooser_set_local_only(GTK_FILE_CHOOSER(d), TRUE);
     gtk_dialog_set_default_response(GTK_DIALOG(d), GTK_RESPONSE_ACCEPT);
-    g_signal_connect(d, "key-press-event", G_CALLBACK(name_key), GINT_TO_POINTER(save));
+    g_signal_connect(d, "set-focus", G_CALLBACK(focus_moved), NULL);
     dark_dress(d);
     return d;
 }

@@ -503,21 +503,60 @@ static void page_switched(GtkNotebook *book, GtkWidget *page, guint n, gpointer 
     if (engine_of(page) != current) switch_engine(engine_of(page));
 }
 
+/* When a notebook turns to another page, GTK 3 tells screen readers that the tab
+ * has the focus, wherever it really is (GNOME bug 693586, mended only in its
+ * newest sources).  A person would go on typing in the text, and the screen
+ * reader would be at the tab and say nothing.  GTK tells it a moment later, so
+ * it can still be taken back, as it takes it back itself when the window loses
+ * the focus.  And if another message about the focus was still on its way, it is
+ * sent again. */
+static gconstpointer focus_they_know;            /* only to compare */
+
+static gboolean focus_told(GSignalInvocationHint *hint, guint n, const GValue *v, gpointer unused)
+{
+    (void)hint; (void)n; (void)unused;
+    if (g_value_get_boolean(&v[2])) focus_they_know = g_value_get_object(&v[0]);
+    return TRUE;
+}
+
+static void watch_focus(void)
+{
+    g_type_class_unref(g_type_class_ref(ATK_TYPE_OBJECT));
+    g_signal_add_emission_hook(g_signal_lookup("state-change", ATK_TYPE_OBJECT), g_quark_from_static_string("focused"), focus_told, NULL, NULL);
+}
+
+static void keep_focus(void)                     /* after every change of the page by the program */
+{
+    GtkWidget *w = gtk_window_get_focus(GTK_WINDOW(main_window)), *list;
+    GdkWindow *window = gtk_widget_get_window(main_window);
+    GdkEvent *e;
+    gboolean known;
+    if (!w || !window || w == notebook) return;
+    list = gtk_widget_get_ancestor(w, GTK_TYPE_COMBO_BOX);
+    known = !gtk_window_is_active(GTK_WINDOW(main_window)) || focus_they_know == gtk_widget_get_accessible(list ? list : w);
+    e = gdk_event_new(GDK_FOCUS_CHANGE);
+    e->focus_change.window = g_object_ref(window);
+    e->focus_change.in = !known;
+    g_signal_emit_by_name(known ? main_window : w, "event-after", e);
+    gdk_event_free(e);
+}
+
 static void show_engine(int number)              /* turns to its tab, which switches the engine */
 {
     int page = gtk_notebook_page_num(GTK_NOTEBOOK(notebook), tabs[number].page);
     if (gtk_notebook_get_current_page(GTK_NOTEBOOK(notebook)) == page) switch_engine(number);
-    else gtk_notebook_set_current_page(GTK_NOTEBOOK(notebook), page);
+    else {
+        gtk_notebook_set_current_page(GTK_NOTEBOOK(notebook), page);
+        keep_focus();
+    }
 }
 
 static void cycle_engine(int by)
 {
     int n = gtk_notebook_get_n_pages(GTK_NOTEBOOK(notebook)), at = gtk_notebook_get_current_page(GTK_NOTEBOOK(notebook));
-    gboolean there = gtk_widget_is_focus(notebook);
     if (saving.on || n <= 1) return;
-    if (!there) gtk_widget_set_can_focus(notebook, FALSE);       /* or it may take the focus from the text */
     gtk_notebook_set_current_page(GTK_NOTEBOOK(notebook), (at + by + n) % n);
-    if (!there) gtk_widget_set_can_focus(notebook, TRUE);
+    keep_focus();
 }
 
 static void add_tab(int number)
@@ -532,6 +571,7 @@ static void add_tab(int number)
     gtk_widget_show(t->page);
     filling = TRUE;
     gtk_notebook_insert_page(GTK_NOTEBOOK(notebook), t->page, gtk_label_new(t->info->display), at);
+    if (gtk_notebook_get_n_pages(GTK_NOTEBOOK(notebook)) == 1) keep_focus();
     filling = FALSE;
 }
 
@@ -1435,6 +1475,7 @@ static void make_window(void)
     GtkWidget *all = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0), *body = gtk_box_new(GTK_ORIENTATION_VERTICAL, 6);
     GtkWidget *lists = gtk_grid_new(), *scales = gtk_grid_new(), *row = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 6), *scroll;
 
+    watch_focus();
     main_window = gtk_application_window_new(app);
     gtk_window_set_title(GTK_WINDOW(main_window), APP_TITLE);
     gtk_window_set_icon_name(GTK_WINDOW(main_window), "speakalive");

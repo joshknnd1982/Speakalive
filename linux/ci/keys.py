@@ -231,7 +231,7 @@ def words_and_menus():
     r.part("the entries of the menu Speech")
     p = new_program("menus")
     w = open_program(p)
-    w.set_text("one two three")
+    w.set_text(" ".join(WORDS))
     for letter, status in (("s", "Speaking"), ("p", "Paused"), ("p", "Speaking"), ("t", "Stopped")):
         w.menu("Speech", letter)
         check(f"the letter {letter}", w.says(status), w.status())
@@ -242,7 +242,7 @@ def words_and_menus():
     now = datetime.datetime.now()
     told = new_text(p, lambda: w.menu("Speech", "m"))
     check("Speak Time", told and told[0]["said"] in [f"{t.hour % 12 or 12}:{t.minute:02d} {'AM' if t.hour < 12 else 'PM'}" for t in (now, now + datetime.timedelta(minutes=1))], told)
-    check("the text is still there", w.text() == "one two three")
+    check("the text is still there", w.text() == " ".join(WORDS))
     w.says("Ready")
 
     r.part("word by word")
@@ -277,10 +277,12 @@ def words_and_menus():
     w.set_text("[:rate 400] one <break time=\"1s\"/> two")
     told = new_text(p, lambda: key("F5"))
     check("tags and the engine's own codes go to it", told and told[0]["text"] == "<speak>[:rate 400] one <break time=\"1s\"/> two</speak>" and told[0]["options"] == ["EmbeddedCommands yes"], told)
+    w.says("Ready")
     w.menu("Speech", "x", "x", "Return")
     check("Speak as XML / SSML switched off", w.says("XML / SSML markup disabled"), w.status())
     told = new_text(p, lambda: key("F5"))
     check("then all is said as it stands", told and told[0]["text"] == "<speak>[:rate 400] one &lt;break time=\"1s\"/&gt; two</speak>" and told[0]["options"] == ["EmbeddedCommands no"], told)
+    w.says("Ready")
     w.menu("Speech", "x", "x", "Return")
     check("and on again", w.says("XML / SSML markup enabled"), w.status())
     w.menu("Speech", "a")
@@ -394,7 +396,19 @@ class Pages(http.server.BaseHTTPRequestHandler):
             self.end_headers()
             return
         if self.path == "/slow":
-            time.sleep(40)
+            time.sleep(20)
+            return
+        if self.path == "/drip":                    # never a pause of 15 seconds, and never an end
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html")
+            self.end_headers()
+            try:
+                for _ in range(20):
+                    self.wfile.write(b"word ")
+                    self.wfile.flush()
+                    time.sleep(2)
+            except OSError:
+                pass
             return
         self.send_response(200 if self.path in pages else 404)
         self.send_header("Content-Type", "text/html")
@@ -446,7 +460,12 @@ def files():
     began = time.monotonic()
     page(f"http://127.0.0.1:{port}/slow")
     words = message(w, 40)
-    check("a page that does not come", "The web page took too long to respond and was given up." in words and time.monotonic() - began < 32, (words, time.monotonic() - began))
+    check("a page that does not come is given up after 15 seconds", "Could not load that web page (network error 28" in words and 14 < time.monotonic() - began < 19, (words, time.monotonic() - began))
+    key("Return")
+    began = time.monotonic()
+    page(f"http://127.0.0.1:{port}/drip")
+    words = message(w, 40)
+    check("one that does not end after 25", "The web page took too long to respond and was given up." in words and 24 < time.monotonic() - began < 29, (words, time.monotonic() - began))
     key("Return")
     w.back()
 
