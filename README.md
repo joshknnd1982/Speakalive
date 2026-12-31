@@ -7,6 +7,8 @@ The official Speakalive binary is just 36.5 kilobytes. We can do this because th
 
 Speakalive aims to be a revival of Speakonia by CFS-Technologies, the little program that served as many people's gateway into creating text-to-speech content, with notable examples of content creators being [Thunderbirds101](https://www.youtube.com/Thunderbirds101) and AT88TV. It is also inspired by [Balabolka](https://www.cross-plus-a.com/balabolka.htm).
 
+This fork also has a version for Linux, with the same menus and keys: see [Speakalive on Linux](linux/README.md).
+
 ## Versioning
 
 Speakalive is a retro style program through and through. To show commitment to the bit, releases have a 2002.x.x version number.

@@ -28,6 +28,7 @@ int message(const char *title, GtkMessageType type, Ask ask, const char *text)
     GtkWidget *d = gtk_message_dialog_new(GTK_WINDOW(GTK_IS_WINDOW(top) && gtk_widget_is_toplevel(top) && gtk_window_get_window_type(GTK_WINDOW(top)) == GTK_WINDOW_TOPLEVEL ? top : main_window), GTK_DIALOG_MODAL | GTK_DIALOG_DESTROY_WITH_PARENT, type, GTK_BUTTONS_NONE, "%s", text);
     int answer;
     gtk_window_set_title(GTK_WINDOW(d), title);
+    atk_object_set_name(gtk_widget_get_accessible(d), title);        /* or it is called only "Warning" */
     if (ask == ASK_OK) gtk_dialog_add_button(GTK_DIALOG(d), "_OK", GTK_RESPONSE_OK);
     else {
         gtk_dialog_add_button(GTK_DIALOG(d), "_Yes", GTK_RESPONSE_YES);

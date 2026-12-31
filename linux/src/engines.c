@@ -203,7 +203,7 @@ static const EngineKind kinds[] = {
     { "espeak-ng-mbrola", "MBROLA",      NULL,               CODES_NONE,      tags_espeak },
     { "openevv",         "OpenEVV",      NULL,               CODES_NONE,      tags_openevv },
     { "rhvoice",         "RHVoice",      NULL,               CODES_NONE,      tags_rhvoice },
-    { "keynote-gold",    "BestSpeech",   "EmbeddedCommands", CODES_BRACKET,   tags_keynote },
+    { "keynote-gold",    "BestSpeech",   "EmbeddedCommands", CODES_KEYNOTE,   tags_keynote },
     { "klattara",        "Klattara",     "EmbeddedCommands", CODES_BRACKET,   tags_klattara },
     { "reloq",           "Reloq",        "VoiceTags",        CODES_BACKQUOTE, tags_reloq },
     { "openorpheus",     "OpenOrpheus",  NULL,               CODES_NONE,      tags_openorpheus },
@@ -245,6 +245,14 @@ int engine_code_length(CodeStyle style, const char *p)
         return 0;
     case CODES_BRACKET:
         if (*p == '[') e = strchr(p, ']');
+        return e ? (int)(e - p) + 1 : 0;
+    case CODES_KEYNOTE:
+        if (p[0] == '~' && p[1] == '|') return 2;
+        if (*p == '[') e = strchr(p, ']');
+        else if (*p == '~' && (g_ascii_isalpha(p[1]) || p[1] == '~')) {
+            for (e = p + 2; g_ascii_isdigit(*e) || *e == '-' || *e == '+' || *e == ',' || *e == '.'; e++) ;
+            if (*e != ']') e = NULL;
+        }
         return e ? (int)(e - p) + 1 : 0;
     case CODES_BRACES:
         if (p[0] == '{' && p[1] == '{') e = strstr(p, "}}");

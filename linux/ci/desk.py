@@ -201,6 +201,15 @@ class Program:
         os.makedirs(runtime, mode=0o700, exist_ok=True)
         self.env.update(HOME=self.home, XDG_RUNTIME_DIR=runtime, **environment)
         self.out, self.process = os.path.join(folder, "printed.txt"), None
+        Program.all.append(self)
+
+    all: list = []
+
+    @staticmethod
+    def stop_all() -> None:
+        """After a part that broke off: ends what it left running, by its process."""
+        for one in Program.all:
+            stop(one.process)
 
     def engines(self, lines: list, default: str = "") -> None:
         """lines: (name, program, settings file as text or path)"""

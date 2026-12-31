@@ -50,6 +50,12 @@ def hears(what, said, *words):
     return check(what, not missing, f"missing {missing} in {said!r}" if missing else "")
 
 
+def not_a_word(what, said):
+    """Orca names the keys that are pressed, as it is set at its start. Nothing else may come."""
+    said = [x for x in said if x not in ("F5", "F6", "F7")]
+    return check(what, not said, said)
+
+
 start = shown("at the start", reader.new())
 hears("the title and the text box", start, "Speakalive", "Text to speak")
 r.part("control by control")
@@ -89,17 +95,17 @@ press("Right")
 speech = [press("Down") for _ in range(19)]
 hears("the entries of Speech", " ".join(speech), "Pause", "Stop", "Speak Date", "Speak Time", "Next Engine", "Previous Engine", "Rename Voice", "Back Up Voice Names", "Restore Voice Names",
       "Speak as XML", "Speak Copied Text", "Available Tags", "Audio Output Device", "Highlight Spoken Word", "Reset Sliders")
-hears("a menu entry tells its key", " ".join(speech), "F6", "F7", "ctrl r" if which == "linda" else "control r")
+hears("a menu entry tells its key", " ".join(speech), "F6", "F7", "ctrl r")
 hears("and whether it is on", " ".join(speech), "checked")
 press("Right")
 hears("View", press("Down") + press("Down"), "Follow OS Dark Mode")
 press("Right")
 press("Escape"), press("Escape")
 w.back()
-for keys, name in ((("F10", "Right", "h"), "Spoken word highlighting on"), (("F10", "Right", "h"), "Spoken word highlighting off"), (("F10", "Right", "c"), "Now speaking text you copy"),
-                   (("F10", "Right", "c"), "No longer speaking copied text"), (("alt+f", "t"), "Audio will be saved in stereo"), (("alt+f", "t"), "Audio will be saved in mono"),
-                   (("F10", "Right", "Right", "d"), "Dark mode on"), (("F10", "Right", "Right", "f"), "Following OS dark mode"),
-                   (("F10", "Right", "x", "x", "Return"), "XML SSML markup disabled"), (("F10", "Right", "x", "x", "Return"), "XML SSML markup enabled")):
+for keys, name in ((("F10", "Right", "Down", "h"), "Spoken word highlighting on"), (("F10", "s", "h"), "Spoken word highlighting off"), (("F10", "s", "c"), "Now speaking text you copy"),
+                   (("F10", "s", "c"), "No longer speaking copied text"), (("alt+f", "t"), "Audio will be saved in stereo"), (("alt+f", "t"), "Audio will be saved in mono"),
+                   (("F10", "v", "d"), "Dark mode on"), (("F10", "v", "f"), "Following OS dark mode"),
+                   (("F10", "s", "x", "x", "Return"), "XML SSML markup disabled"), (("F10", "s", "x", "x", "Return"), "XML SSML markup enabled")):
     hears(name, press(*keys, seconds=2.2), name)
 r.part("windows")
 said = press("ctrl+r", seconds=2.2)
@@ -111,7 +117,7 @@ press("alt+s")
 said = press("ctrl+w", seconds=2.2)
 hears("Open Web Page", said, "Open Web Page", "Web page address")
 press("Escape")
-said = press("F10", "Right", "a", seconds=2.5)
+said = press("F10", "s", "a", seconds=2.5)
 hears("Available Tags", said, "Klattara markup tags")
 hears("a tag and what it does", press("Down") + press("Up"), "Set the")
 press("Escape")
@@ -153,19 +159,16 @@ desk.key("alt+s", "ctrl+a", "BackSpace")
 write(words, 2)
 reader.new()
 mark = ear.now()
-desk.key("F5")
-said = reader.after(lambda: None, 1)
-check("F5 makes the screen reader say nothing into the speech", not said, said)
+said = reader.after(lambda: desk.key("F5"), 1)
+not_a_word("F5 makes the screen reader say nothing into the speech", said)
 for keys in (("Tab",), ("Tab",), ("alt+v",), ("alt+s",)):
     check(f"it still reads after {keys[0]}", press(*keys, seconds=0.5))
 check("the program speaks on to its end", w.says("Ready", 15), w.status())
 heard = ear.tones(mark)
 check("and not one word of it is lost", heard == list(range(20)), heard)
-said = press("F6", seconds=1)
-check("nor does F6 make it talk", not said, said)
+not_a_word("nor does F6 make it talk", reader.after(lambda: desk.key("F6"), 1))
 press("F6", seconds=0.6)
-said = press("F7", seconds=1)
-check("nor F7", not said, said)
+not_a_word("nor F7", reader.after(lambda: desk.key("F7"), 1))
 hears("leaving with a text", press("alt+F4", seconds=2.5), "You have unsaved text", "Save it before exiting")
 desk.key("alt+n")
 check("it leaves", p.ended(), p.printed())

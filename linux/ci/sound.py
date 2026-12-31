@@ -15,6 +15,7 @@ import wave
 
 import numpy as np
 
+import atspi
 import desk
 from desk import key, wait
 from window import Window
@@ -49,6 +50,18 @@ def sound_of(path: str):
     with wave.open(path) as f:
         pcm = np.frombuffer(f.readframes(f.getnframes()), np.int16).astype(int)
         return pcm.reshape(-1, f.getnchannels()), f.getframerate()
+
+
+def found(piece, sound) -> tuple:
+    """Where a piece of sound is in a longer one, in samples, and how much it is like it there (1: the same)."""
+    piece, sound = piece[::4].astype(float), sound[::4].astype(float)
+    if len(sound) <= len(piece):
+        return 0, 0
+    size = 1 << (len(sound) + len(piece)).bit_length()
+    match = np.fft.irfft(np.fft.rfft(sound, size) * np.conj(np.fft.rfft(piece, size)), size)[:len(sound) - len(piece)]
+    power = np.concatenate([[0], np.cumsum(sound ** 2)])
+    like = match / np.sqrt((power[len(piece):-1] - power[:-len(piece) - 1])[:len(match)] * (piece ** 2).sum() + 1)
+    return int(like.argmax()) * 4, float(like.max())
 
 
 def pitch_of(pcm, rate) -> float:
@@ -107,18 +120,20 @@ def with_server(server: str) -> None:
             stops.append(max(0, ear.times[loud[-1]] - began) if loud else 0)
         check("F5 is heard at once", statistics.median(starts[1:]) < 0.2, ms(starts[1:]) + ", the first time %.0f ms" % (starts[0] * 1000))
         check("F7 is silent at once", statistics.median(stops) < 0.15, ms(stops))
-        for turn in range(5):                              # F5 while it speaks: the new text cuts the old one off
+        for turn in range(5):                              # F5 while it speaks: when does the beginning come again?
+            mark = ear.now()
             key("F5")
+            ear.first(mark)
             time.sleep(0.8)
-            mark, began = ear.now(), time.monotonic()
+            again, began = ear.now(), time.monotonic()
             key("F5")
-            wait(lambda: not ear.loud(max(mark, ear.now() - 3)), 1, 0.005)
-            gap = ear.now()
-            first = ear.first(gap, 3)
-            repeats.append((first or began + 3) - began)
+            time.sleep(1)
             key("F7")
             ear.quiet_for(0.3, 5)
-        r.note("F5 while it speaks", ms(repeats))
+            at, like = found(ear.since(ear.loud(mark)[0])[:ear.RATE // 5], ear.since(again))
+            if like > 0.8:
+                repeats.append(ear.times[again + at // ear.PART] - began)
+        check("F5 while it speaks begins again at once", len(repeats) > 2 and statistics.median(repeats) < 0.2, ms(repeats) if repeats else "its beginning was not found")
 
         w.set_text(SENTENCE)
         time.sleep(0.3)
@@ -174,8 +189,15 @@ def files(p, w, name) -> None:
         key("ctrl+shift+s")
         w.dialog("Save spoken audio")
         desk.write(path)
+        time.sleep(0.5)
         key("Return")
         done = wait(lambda: os.path.exists(path) and w.says("Audio saved", 0.1), 30)
+        if not done:
+            r.note("not saved; in front is", (desk.active_title(), [(atspi.role(c), atspi.name(c), atspi.text(c)) for x in atspi.windows(w.app) if atspi._safe(x.get_name) != desk.TITLE
+                                                                    for c in atspi.walk(x) if atspi.role(c) in ("text", "label", "progress bar")][:12], os.listdir(folder), p.printed()[-600:]))
+            key("Escape")
+            time.sleep(0.5)
+            key("Escape")
         w.back()
         return path if done else None
 
@@ -219,6 +241,11 @@ def files(p, w, name) -> None:
         x, rate = sound_of(path) if path else (np.zeros((1, 1)), 1)
         check(text[1], path and abs(len(x) / rate - length) > 0.15 * length, "%.2f s, without %.2f s" % (len(x) / rate, length))
         path and store(f"{name}-codes", x[:, 0], rate, SENTENCE)
+        if name == "keynote-gold":
+            w.set_text("~r50] " + SENTENCE)
+            path = save(f"{name}-windows.wav")
+            y, rate = sound_of(path) if path else (np.zeros((1, 1)), 1)
+            check("codes written as on Windows do the same", len(x) == len(y), "%.2f s" % (len(y) / rate))
         w.set_text(SENTENCE)
 
 
@@ -294,7 +321,7 @@ for one in ("pulseaudio", "pipewire"):
         import traceback
         traceback.print_exc(file=sys.stdout)
         check(f"{one} came to its end", False, repr(problem))
-        subprocess.run(["pkill", "-f", command], check=False)
+        desk.Program.stop_all()
         time.sleep(1)
 with open(os.path.join(out, "said.json"), "w") as f:
     json.dump(said, f)

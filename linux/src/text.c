@@ -210,6 +210,16 @@ static void with_markup(Prepared *out, const char *text, const EngineKind *kind,
         gunichar u = g_utf8_get_char(p);
         if (code) {                                      /* the engine's own: its signs must arrive as they are */
             const char *end = p + code;
+            if (p[0] == '~' && p[1] == '|') {                    /* "say what is waiting": nothing waits here */
+                p = end;
+                at += 2;
+                continue;
+            }
+            if (kind->codes == CODES_KEYNOTE && *p == '~') {     /* ~r50] of the Windows library is [r50] here */
+                g_string_append_c(s, '[');
+                p++;
+                at++;
+            }
             for (; p < end; p = next, at++) { next = g_utf8_next_char(p); put_char(s, p, next); }
             spoken = TRUE;
             in_word = TRUE;

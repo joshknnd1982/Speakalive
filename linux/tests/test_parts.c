@@ -183,6 +183,8 @@ static void test_text(void)
     same("marks", prepared("\"One,\" two - three", TEXT_LITERAL, "espeak-ng", TRUE),
          "<speak><mark name=\"w0\"/>\"One,\" <mark name=\"w1\"/>two - <mark name=\"w2\"/>three</speak>");
     same("codes of the engine", prepared("one [r50] two", TEXT_MARKUP, "keynote-gold", TRUE), "<speak>one [r50] two</speak>");
+    same("codes as on Windows", prepared("~f200]Hello ~|~f60]low ~ or ~x", TEXT_MARKUP, "keynote-gold", FALSE), "<speak>[f200]Hello [f60]low ~ or ~x</speak>");
+    same("codes switched off", prepared("~f200]Hello", TEXT_LITERAL, "keynote-gold", FALSE), "<speak>~f200]Hello</speak>");
     same("codes with <<", prepared("one <<S9 two>> three", TEXT_MARKUP, "provoice", FALSE), "<speak>one &lt;&lt;S9 two&gt;&gt; three</speak>");
     same("a full stop at the start", prepared(".5 is half", TEXT_LITERAL, "espeak-ng", FALSE), "<speak>.5 is half</speak>");
     same("only blanks", prepared(" \n\t ", TEXT_LITERAL, "espeak-ng", FALSE), "");

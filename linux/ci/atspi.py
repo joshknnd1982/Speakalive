@@ -87,7 +87,8 @@ def focused(node):
             return c
         if role(c) == "combo box" and any(has(x, S.FOCUSED) for x in walk(c)):
             return c
-    return None
+    c = last_focus()                         # a choice only says that it got the focus, and has no state for it
+    return c if c and role(c) == "combo box" and has(c, S.SHOWING) else None
 
 
 _last = []

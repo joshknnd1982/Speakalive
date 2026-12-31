@@ -5,8 +5,6 @@ import atspi
 import desk
 from atspi import S
 
-MENUS = ["File", "Speech", "View", "Help"]
-
 
 class Window:
     def __init__(self):
@@ -90,12 +88,11 @@ class Window:
         return bool(desk.wait(lambda: atspi.has(self.text_box(), S.FOCUSED), 3))
 
     def menu(self, menu: str, *keys: str) -> None:
-        """Opens a menu from the keyboard and presses these keys in it."""
+        """Opens a menu by F10 and its letter, and presses these keys in it."""
         desk.key("F10")
-        time.sleep(0.25)
-        for _ in range(MENUS.index(menu)):
-            desk.key("Right")
         time.sleep(0.15)
+        desk.key(menu[0].lower())
+        time.sleep(0.25)
         for one in keys:
             desk.key(one)
         time.sleep(0.2)

@@ -12,6 +12,7 @@ typedef struct { const char *tag, *desc; } TagInfo;
 typedef enum {
     CODES_NONE,          /* no codes of its own                                      */
     CODES_BRACKET,       /* [r-50]    until the ]                                    */
+    CODES_KEYNOTE,       /* [r50]     and as on Windows, ~r50]                       */
     CODES_BRACES,        /* {{rate 300}}  until the }}                               */
     CODES_ANGLES,        /* <<S9 words>>  until the >>, the words inside are spoken  */
     CODES_BACKSLASH,     /* \Spd=250\ until the next backslash                       */

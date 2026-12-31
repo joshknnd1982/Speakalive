@@ -149,6 +149,16 @@ def speaking():
     key("alt+r", "Right", "Right", "Right")
     key("alt+p", "Left", "Left")
     key("alt+u", "Next")
+    time.sleep(0.2)
+    r.note("the volume after Page Down", w.value("Volume"))
+    key("Home")
+    time.sleep(0.2)
+    r.note("after Home", w.value("Volume"))
+    key("Prior")
+    time.sleep(0.2)
+    r.note("after Page Up", w.value("Volume"))
+    key("End", "Next")
+    time.sleep(0.2)
     values = (w.value("Rate"), w.value("Pitch"), w.value("Volume"))
     check("the arrow keys and Page Down move them", values[:2] == (3, -2) and values[2] == 80, values)
     w.set_text("one two")
@@ -179,7 +189,6 @@ def speaking():
     check("the focus stays in the text", w.in_text())
     check("an engine with one language has no list of them", not w.one("combo box", "Language") and w.choice("Voice") == "Only", w.choice("Voice"))
     key("ctrl+Tab")
-    words = w.words(desk.TITLE + "")
     box = wait(lambda: next((x for x in atspi.windows(w.app) if atspi.role(x) in ("alert", "dialog")), None), 8)
     words = " ".join(atspi._safe(c.get_name, default="") for c in atspi.walk(box) if atspi.role(c) == "label") if box else ""
     check("an engine that does not start is told", "That speech engine could not be started." in words, words)
@@ -307,7 +316,7 @@ def words_and_menus():
     time.sleep(0.3)
     names = [(atspi._safe(c.get_name), atspi.role(c), atspi.has(c, S.CHECKED)) for c in atspi.walk(w.app) if atspi.role(c) == "radio menu item"]
     check("the devices are there", [n[0] for n in names] == ["Default (system's choice)", "Loudspeaker", "Headphones"] and [n[2] for n in names] == [True, False, False], names)
-    key("Down", "Down", "Return") if names and False else key("End", "Return")
+    key("End", "Return")
     check("one is chosen", w.says("Audio output: Headphones"), w.status())
     w.set_text("one two")
     a, b = ear.now(), second.now()
@@ -322,7 +331,6 @@ def words_and_menus():
     w.says("Ready")
 
     r.part("names of voices")
-    p.told("klattara")
     w.menu("Speech", "b")
     box = wait(lambda: next((x for x in atspi.windows(w.app) if atspi.role(x) in ("alert", "dialog")), None), 5)
     words = " ".join(atspi._safe(c.get_name, default="") for c in atspi.walk(box) if atspi.role(c) == "label") if box else ""
@@ -555,7 +563,6 @@ def files():
     check("an engine that keeps its sound", "Saving to a file is not supported for this engine." in words, words)
     key("Return")
     check("no file is left of it", w.says("Save failed") and "own.wav" not in os.listdir(folder), (w.status(), os.listdir(folder)))
-    save("/nowhere/x.wav") if False else None
     w.set_text("")
     key("ctrl+shift+s")
     words = message(w)
@@ -588,8 +595,7 @@ def look_and_end():
     check("and back", wait(lambda: colour(w) == "ffffff", 5), colour(w))
     w.menu("View", "d")
     check("Dark Mode by hand", w.says("Dark mode on") and wait(lambda: colour(w) == "2d2d2d", 5), (w.status(), colour(w)))
-    key("F10", "Right", "Right")
-    time.sleep(0.3)
+    w.menu("View")
     checked = {atspi._safe(c.get_name): atspi.has(c, S.CHECKED) for c in atspi.walk(w.app) if atspi.role(c) == "check menu item" and "Dark" in atspi._safe(c.get_name, default="")}
     check("it no longer follows", checked == {"Dark Mode": True, "Follow OS Dark Mode": False}, checked)
     key("Escape", "Escape")
@@ -609,10 +615,9 @@ def look_and_end():
 
     r.part("only one of it")
     w.set_text("kept text")
-    other = desk.start(["xmessage", "x"]) if False else None
     second = subprocess.run([command], env=p.env, timeout=20)
     time.sleep(0.5)
-    check("a second start ends at once, and the window is in front", not second.returncode and len(atspi.windows(w.app)) == 1 and desk.active_title() == desk.TITLE and w.text() == "kept text", other)
+    check("a second start ends at once, and the window is in front", not second.returncode and len(atspi.windows(w.app)) == 1 and desk.active_title() == desk.TITLE and w.text() == "kept text")
 
     r.part("leaving")
     key("alt+r", "Right", "Right", "alt+p", "Left", "alt+u", "Left", "alt+v", "Down")
@@ -707,6 +712,6 @@ for name, part in PARTS.items():
             import traceback
             traceback.print_exc(file=sys.stdout)
             check(f"{name} came to its end", False, repr(problem))
-            subprocess.run(["pkill", "-f", command], check=False)
+            desk.Program.stop_all()
             time.sleep(1)
 r.end()

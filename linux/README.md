@@ -60,7 +60,7 @@ Some engines do not hand their sound over to other programs. DECtalk as Sona Lin
 ## What is different from Windows
 
 - The engines are those of Speech Dispatcher, not SAPI 4, SAPI 5 and OneCore. Volume works with all engines that have a volume.
-- To open the menu Speech, press F10 and then the Right arrow. As on Windows, Alt + S goes to the text box, and Alt + V to the voices.
+- To open the menu Speech, press F10 and then S. For the menu View, press F10 and then V. Alt + S goes to the text box, and Alt + V to the voices.
 - An engine that does not hand over its sound cannot stop in the middle of a sentence and go on there. After a pause, it begins that sentence again.
 - If your text holds codes of the engine's own, the words are not highlighted.
 - A code of an engine's own lasts to the end of its sentence with most engines. A tag, such as prosody, lasts to its end tag.

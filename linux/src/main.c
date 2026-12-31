@@ -1387,6 +1387,22 @@ static GtkWidget *add_button(GtkWidget *row, const char *text, GCallback call, g
     return b;
 }
 
+/* A grid lists what it holds from the last to the first, and so a screen reader
+ * would walk through it.  This turns the list round; the places stay. */
+static void in_order(GtkWidget *grid)
+{
+    GList *all = gtk_container_get_children(GTK_CONTAINER(grid)), *c;
+    for (c = all; c; c = c->next) {
+        int left, top, width, height;
+        gtk_container_child_get(GTK_CONTAINER(grid), c->data, "left-attach", &left, "top-attach", &top, "width", &width, "height", &height, NULL);
+        g_object_ref(c->data);
+        gtk_container_remove(GTK_CONTAINER(grid), c->data);
+        gtk_grid_attach(GTK_GRID(grid), c->data, left, top, width, height);
+        g_object_unref(c->data);
+    }
+    g_list_free(all);
+}
+
 static void make_window(void)
 {
     GtkWidget *all = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0), *body = gtk_box_new(GTK_ORIENTATION_VERTICAL, 6);
@@ -1419,6 +1435,7 @@ static void make_window(void)
     gtk_grid_set_row_spacing(GTK_GRID(lists), 6);
     language_list = add_list(lists, 0, "_Language:", &language_label, G_CALLBACK(language_chosen));
     voice_list = add_list(lists, 1, "_Voice:", &voice_label, G_CALLBACK(voice_chosen));
+    in_order(lists);
     gtk_box_pack_start(GTK_BOX(body), lists, FALSE, FALSE, 0);
 
     text_view = gtk_text_view_new();
@@ -1436,6 +1453,7 @@ static void make_window(void)
     rate_scale = add_scale(scales, 0, "_Rate:", -10, 10, 4, settings.rate - 10, G_CALLBACK(signed_value));
     pitch_scale = add_scale(scales, 1, "_Pitch:", -10, 10, 4, settings.pitch - 10, G_CALLBACK(signed_value));
     volume_scale = add_scale(scales, 2, "Vol_ume:", 0, 100, 20, settings.volume, G_CALLBACK(percent_value));
+    in_order(scales);
     gtk_box_pack_start(GTK_BOX(body), scales, FALSE, FALSE, 0);
 
     add_button(row, "R_eset Sliders", G_CALLBACK(do_reset), FALSE);
