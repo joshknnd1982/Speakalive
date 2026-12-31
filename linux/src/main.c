@@ -171,6 +171,25 @@ static void show_rows(GtkWidget *list, GtkListStore *rows)
     g_object_unref(rows);
 }
 
+/* Orca goes to a list and reads it as soon as another entry is chosen in it, so
+ * only choices of the user may be told as such, not a list that is filled anew
+ * because the engine changed.  GTK's own notice of the change is off meanwhile. */
+static void quiet_choice(GtkWidget *list, gboolean on)
+{
+    guint changed = g_signal_lookup("changed", GTK_TYPE_COMBO_BOX);
+    if (on) g_signal_handlers_block_matched(list, G_SIGNAL_MATCH_ID, changed, 0, NULL, NULL, NULL);
+    else g_signal_handlers_unblock_matched(list, G_SIGNAL_MATCH_ID, changed, 0, NULL, NULL, NULL);
+}
+
+/* The user chose.  GTK tells it only if this row is not the one it told last. */
+static void user_chose(GtkWidget *list)
+{
+    int row = gtk_combo_box_get_active(GTK_COMBO_BOX(list));
+    if (GPOINTER_TO_INT(g_object_get_data(G_OBJECT(list), "told")) == row + 1)
+        g_signal_emit_by_name(gtk_widget_get_accessible(list), "selection-changed");
+    g_object_set_data(G_OBJECT(list), "told", GINT_TO_POINTER(row + 1));
+}
+
 /* To a screen reader the name of a list is what is chosen in it.  GTK keeps the
  * old one when the list is empty, and says nothing when another list has its
  * choice in the same row. */
@@ -220,11 +239,13 @@ static void populate_voices(void)
             n++;
         }
     }
+    quiet_choice(voice_list, TRUE);
     show_rows(voice_list, rows);
     if (n && (t->voice < 0 || !choose_row(voice_list, t->voice))) {
         gtk_combo_box_set_active(GTK_COMBO_BOX(voice_list), 0);
         t->voice = row_number(voice_list);
     }
+    quiet_choice(voice_list, FALSE);
     tell_choice(voice_list);
     gtk_widget_set_sensitive(voice_list, n > 0);
     gtk_widget_set_sensitive(voice_label, n > 0);
@@ -240,8 +261,10 @@ static void populate_languages(void)
     filling = TRUE;
     for (i = 0; several && i < t->languages->len; i++)
         gtk_list_store_insert_with_values(rows, NULL, -1, 0, ((Language *)t->languages->pdata[i])->name, 1, (int)i, -1);
+    quiet_choice(language_list, TRUE);
     show_rows(language_list, rows);
     if (several) choose_row(language_list, t->language);
+    quiet_choice(language_list, FALSE);
     tell_choice(language_list);
     /* most engines speak one language, and then there is nothing to choose, as on Windows */
     if (!several && gtk_widget_has_focus(language_list)) gtk_widget_grab_focus(voice_list);
@@ -257,6 +280,7 @@ static void language_chosen(GtkComboBox *list, gpointer unused)
     int n = row_number(GTK_WIDGET(list));
     (void)unused;
     if (filling || !t || n < 0) return;
+    user_chose(GTK_WIDGET(list));
     t->language = n;
     t->voice = ((Language *)t->languages->pdata[n])->voice;
     populate_voices();
@@ -269,6 +293,7 @@ static void voice_chosen(GtkComboBox *list, gpointer unused)
     int n = row_number(GTK_WIDGET(list));
     (void)unused;
     if (filling || !t || n < 0) return;
+    user_chose(GTK_WIDGET(list));
     t->voice = n;
     if (t->language >= 0) ((Language *)t->languages->pdata[t->language])->voice = n;
 }
