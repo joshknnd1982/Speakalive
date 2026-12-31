@@ -356,6 +356,32 @@ static void close_tags(GtkTreeView *view, GtkTreePath *path, GtkTreeViewColumn *
     gtk_dialog_response(GTK_DIALOG(dialog), GTK_RESPONSE_CLOSE);
 }
 
+/* GTK tells screen readers which row is the current one before it tells them
+ * that the list has the focus, and Linda then says only the name of the list.
+ * So the row is told once more, as Windows does it too. */
+static gboolean tell_row(gpointer view)
+{
+    AtkObject *a = gtk_widget_get_accessible(view), *cell;
+    GtkTreePath *path = NULL;
+    if (!gtk_widget_has_focus(view)) return G_SOURCE_REMOVE;
+    gtk_tree_view_get_cursor(GTK_TREE_VIEW(view), &path, NULL);
+    if (!path) return G_SOURCE_REMOVE;
+    cell = atk_table_ref_at(ATK_TABLE(a), gtk_tree_path_get_indices(path)[0], 0);
+    gtk_tree_path_free(path);
+    if (cell) {
+        g_signal_emit_by_name(a, "active-descendant-changed", cell);
+        g_object_unref(cell);
+    }
+    return G_SOURCE_REMOVE;
+}
+
+static gboolean tags_focused(GtkWidget *view, GdkEventFocus *e, gpointer unused)
+{
+    (void)e; (void)unused;
+    g_timeout_add_full(G_PRIORITY_DEFAULT, 60, tell_row, g_object_ref(view), g_object_unref);
+    return FALSE;
+}
+
 void show_tags(const EngineInfo *engine)
 {
     char *title = g_strdup_printf("%s markup tags", engine->display);
@@ -384,6 +410,7 @@ void show_tags(const EngineInfo *engine)
     gtk_tree_view_set_enable_search(GTK_TREE_VIEW(view), FALSE);
     gtk_tree_selection_set_mode(gtk_tree_view_get_selection(GTK_TREE_VIEW(view)), GTK_SELECTION_MULTIPLE);
     g_signal_connect(view, "key-press-event", G_CALLBACK(tags_key), NULL);
+    g_signal_connect(view, "focus-in-event", G_CALLBACK(tags_focused), NULL);
     g_signal_connect(view, "row-activated", G_CALLBACK(close_tags), d);
     atk_object_set_name(gtk_widget_get_accessible(view), "Tags");
     scroll = gtk_scrolled_window_new(NULL, NULL);
