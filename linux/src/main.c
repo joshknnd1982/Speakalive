@@ -185,8 +185,11 @@ static void quiet_choice(GtkWidget *list, gboolean on)
 static void user_chose(GtkWidget *list)
 {
     int row = gtk_combo_box_get_active(GTK_COMBO_BOX(list));
-    if (GPOINTER_TO_INT(g_object_get_data(G_OBJECT(list), "told")) == row + 1)
-        g_signal_emit_by_name(gtk_widget_get_accessible(list), "selection-changed");
+    if (GPOINTER_TO_INT(g_object_get_data(G_OBJECT(list), "told")) == row + 1) {
+        AtkObject *a = gtk_widget_get_accessible(list);
+        g_object_notify(G_OBJECT(a), "accessible-name");
+        g_signal_emit_by_name(a, "selection-changed");
+    }
     g_object_set_data(G_OBJECT(list), "told", GINT_TO_POINTER(row + 1));
 }
 

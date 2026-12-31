@@ -78,7 +78,7 @@ def pitch_of(pcm, rate) -> float:
         if np.sqrt((x ** 2).mean()) < 400:
             continue
         x = x - x.mean()
-        low, high, n = rate // 600, rate // 45, len(x)
+        low, high, n = rate // 600, rate // 25, len(x)
         power = np.concatenate([[0], np.cumsum(x ** 2)])
         like = np.array([(x[:n - k] * x[k:]).sum() / np.sqrt(power[n - k] * (power[n] - power[k]) + 1) for k in range(low, high)])
         tops = [k for k in range(1, len(like) - 1) if like[k - 1] < like[k] >= like[k + 1]]
@@ -273,7 +273,7 @@ def files(p, w, name) -> None:
     shown = {k: "%.1f s, %.0f Hz, level %.0f" % v for k, v in result.items()}
     if check("files with the sliders at their ends", len(result) == 5, shown):
         check("Rate", result["slow"][0] > 1.2 * length and result["fast"][0] < 0.8 * length, shown)
-        check("Pitch", result["high"][1] > 1.1 * result["low"][1], shown)
+        check("Pitch", result["high"][1] > 1.1 * result["low"][1] > 0, shown)
         check("Volume", result["quiet"][2] < 0.7 * level, shown)
     text = {"keynote-gold": ("[r50] ", "Codes of BestSpeech change the rate"), "klattara": ("[:speed 80] ", "Codes of Klattara change the rate"),
             "reloq": ("`vs30 ", "Codes of Reloq change the rate"), "espeak-ng": ('<prosody rate="slow">' + "|" + "</prosody>", "tags of SSML change the rate")}.get(name)
@@ -312,11 +312,13 @@ def word_by_word(p, w, ear) -> None:
         marked = [text[a:b] for _, (a, b) in seen]
         loud = ear.loud(mark)
         begin = ear.times[loud[0]] if loud else 0
+        loud and store(f"{name}-words", ear.since(max(0, loud[0] - 20))[:(loud[-1] - loud[0] + 40) * ear.PART], ear.RATE, text)
         r.note(name, [(word, round(t - begin, 2)) for word, (t, _) in zip(marked, seen)] or "it tells no words")
         if name != "RHVoice":                               # which plays its sound itself, and is not measured here
             begin and check(f"{name}: every word in its turn", marked == text.rstrip(".").split(), marked)
+            # Klattara does not know where its words are: its module divides the length of the sentence among them
             long = (loud[-1] - loud[0]) / 100 if loud else 0
-            check("spread over the sentence", seen and abs(seen[0][0] - begin) < 0.2 and 0.6 < (seen[-1][0] - begin) / (long or 1) < 1,
+            check("spread over the sentence", seen and abs(seen[0][0] - begin) < 0.2 and 0.6 < (seen[-1][0] - begin) / (long or 1) < (1.1 if name == "Klattara" else 1),
                   seen and "the first after %.2f s, the last after %.2f s of %.2f s" % (seen[0][0] - begin, seen[-1][0] - begin, long))
         w.menu("Speech", "h")
 
