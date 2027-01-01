@@ -277,6 +277,8 @@ static void populate_languages(void)
     populate_voices();
 }
 
+static gboolean chose;           /* an engine, a language or a voice, in this session */
+
 static void language_chosen(GtkComboBox *list, gpointer unused)
 {
     Tab *t = tab_now();
@@ -284,6 +286,7 @@ static void language_chosen(GtkComboBox *list, gpointer unused)
     (void)unused;
     if (filling || !t || n < 0) return;
     user_chose(GTK_WIDGET(list));
+    chose = TRUE;
     t->language = n;
     t->voice = ((Language *)t->languages->pdata[n])->voice;
     populate_voices();
@@ -297,6 +300,7 @@ static void voice_chosen(GtkComboBox *list, gpointer unused)
     (void)unused;
     if (filling || !t || n < 0) return;
     user_chose(GTK_WIDGET(list));
+    chose = TRUE;
     t->voice = n;
     if (t->language >= 0) ((Language *)t->languages->pdata[t->language])->voice = n;
 }
@@ -531,7 +535,7 @@ static void page_switched(GtkNotebook *book, GtkWidget *page, guint n, gpointer 
         beep();
         return;
     }
-    if (engine_of(page) != current) switch_engine(engine_of(page));
+    if (engine_of(page) != current) { chose = TRUE; switch_engine(engine_of(page)); }
 }
 
 /* When a notebook turns to another page, GTK 3 tells screen readers that the tab
@@ -1233,8 +1237,8 @@ static void check_recovery(void)
     gsize length = 0;
     if (g_file_get_contents(path, &data, &length, NULL)) {
         if (!length) unlink(path);
-        else if (message(APP_TITLE, GTK_MESSAGE_QUESTION, ASK_YES_NO, "Speakalive did not close properly last time.\n\n"
-                         "Recover the text you were working on?") == GTK_RESPONSE_YES) {
+        else if (message(APP_TITLE, GTK_MESSAGE_QUESTION, ASK_RECOVER, "Speakalive did not close properly last time.\n\n"
+                         "Recover the text you were working on?\n\nNo deletes it.") == GTK_RESPONSE_YES) {
             char *text = g_utf8_validate(data, (gssize)length, NULL) ? g_strdup(data) : shared_from_windows(data, (gssize)length);
             set_text(text);
             g_free(text);
@@ -1260,14 +1264,16 @@ static gboolean confirm_exit(void)
 static void remember(void)
 {
     const Voice *v = voice_now();
+    /* When the engine or the voice of the last session is missing today, another one speaks: that is no choice, and isn't kept. */
+    gboolean keep = !chose && settings.engine[0];
     settings.rate = (int)gtk_range_get_value(GTK_RANGE(rate_scale)) + 10;
     settings.pitch = (int)gtk_range_get_value(GTK_RANGE(pitch_scale)) + 10;
     settings.volume = (int)gtk_range_get_value(GTK_RANGE(volume_scale));
-    if (current >= 0) {
+    if (current >= 0 && !keep) {
         g_free(settings.engine);
         settings.engine = g_strdup(tabs[current].info->module);
     }
-    if (v) {
+    if (v && !keep) {
         g_free(settings.voice);
         g_free(settings.language);
         settings.voice = g_strdup(v->name);

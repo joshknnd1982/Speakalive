@@ -329,16 +329,19 @@ static void add_running(GPtrArray *packages)
 
 static GPtrArray *speechd_packages(void)
 {
-    static const char *const usual[] = {
-        "/run/current-system/sw/bin/speech-dispatcher", "/usr/local/bin/speech-dispatcher", "/usr/bin/speech-dispatcher"
-    };
+    /* Programs are installed beside the folders that this desktop reads its menu from: /usr/share and /usr/local/share on most systems. */
+    const char *const *shares = g_get_system_data_dirs();
     GPtrArray *packages = g_ptr_array_new_with_free_func(g_free);
     char *own = g_find_program_in_path("speech-dispatcher");
     guint i;
     if (own) add_package(packages, own);
     g_free(own);
     add_running(packages);
-    for (i = 0; i < G_N_ELEMENTS(usual); i++) add_package(packages, usual[i]);
+    for (i = 0; shares[i]; i++) {
+        char *file = g_build_filename(shares[i], "..", "bin", "speech-dispatcher", NULL);
+        add_package(packages, file);
+        g_free(file);
+    }
     return packages;
 }
 

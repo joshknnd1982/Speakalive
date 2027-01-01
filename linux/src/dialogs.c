@@ -42,7 +42,7 @@ int message(const char *title, GtkMessageType type, Ask ask, const char *text)
     answer = gtk_dialog_run(GTK_DIALOG(d));
     gtk_widget_destroy(d);
     if (answer < 0 && answer != GTK_RESPONSE_YES && answer != GTK_RESPONSE_NO && answer != GTK_RESPONSE_OK)      /* Escape */
-        answer = ask == ASK_OK ? GTK_RESPONSE_OK : ask == ASK_YES_NO ? GTK_RESPONSE_NO : GTK_RESPONSE_CANCEL;
+        answer = ask == ASK_OK ? GTK_RESPONSE_OK : ask == ASK_YES_NO ? GTK_RESPONSE_NO : ask == ASK_RECOVER ? GTK_RESPONSE_YES : GTK_RESPONSE_CANCEL;
     return answer;
 }
 

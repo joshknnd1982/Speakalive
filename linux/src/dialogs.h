@@ -11,7 +11,7 @@
 
 extern GtkWidget *main_window;
 
-typedef enum { ASK_OK, ASK_YES_NO, ASK_YES_NO_CANCEL } Ask;
+typedef enum { ASK_OK, ASK_YES_NO, ASK_YES_NO_CANCEL, ASK_RECOVER } Ask;     /* ASK_RECOVER: yes or no, and Escape is yes */
 
 /* Shows a message and waits.  Gives GTK_RESPONSE_YES, _NO, _CANCEL or _OK. */
 int   message(const char *title, GtkMessageType type, Ask ask, const char *text);
